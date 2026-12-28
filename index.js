@@ -150,42 +150,44 @@ Hook.colors = () => {
 };
 
 /* ---------- 방을 놓을 자리 ----------
-   답변 칸이 생기기 전에는 채팅 맨 아래 빈 줄에, 생기면 그 안의 글 자리로 옮긴다. 채팅 내용에는 아무것도 쓰지 않는다. */
+   방은 채팅 맨 아래 줄에 있고, 새 답변 칸은 열 때까지 접어 둔다. 그래서 답변이 와도 화면이 움직이지 않는다. 채팅 내용에는 아무것도 쓰지 않는다. */
 const chatBox = () => document.getElementById('chat');
 const row = Object.assign(document.createElement('div'), { className: 'waitingpet_row' });
 let active = null, target = null, held = null, wake = 0;
 function hold(mes) { release(); held = mes; mes.classList.add('waitingpet_hold'); }
 function release() { held?.classList.remove('waitingpet_hold'); held = null; }
-Hook.release = release;
-Hook.gone = () => { denHost.remove(); row.remove(); if (state() === 'off') target = null; };
+/** opened: 사용자가 답변을 열었을 때. 이름과 글 첫머리가 보이는 자리로 간다. */
+Hook.release = (opened) => {
+  const mes = held; release(); if (!opened || !mes) return;
+  const box = chatBox(), text = mes.querySelector('.mes_text'); if (text) box.scrollTop += text.getBoundingClientRect().top - box.getBoundingClientRect().top - 96;
+};
+Hook.gone = () => { grows.disconnect(); denHost.remove(); row.remove(); if (state() === 'off') target = null; };
 const lastMes = () => [...chatBox().querySelectorAll(':scope > .mes')].at(-1);
 /** 방이 있을 자리의 왼쪽 여백과 폭을 다른 답변의 글 자리에 맞춘다. */
 function lineUp() {
-  const box = chatBox(), like = [...box.querySelectorAll(':scope > .mes .mes_text')].filter(e => e.offsetWidth > 80).at(-1); if (!like) return;
+  const box = chatBox(), wide = who => [...box.querySelectorAll(`:scope > .mes${who} .mes_text`)].filter(e => e.offsetWidth > 80).at(-1), like = wide('[is_user="false"]') ?? wide(''); if (!like) return;
   const a = like.getBoundingClientRect(), b = box.getBoundingClientRect(), pad = parseFloat(getComputedStyle(box).paddingLeft) || 0;
-  row.style.paddingLeft = `${Math.max(0, a.left - b.left - box.clientLeft - pad)}px`; row.style.width = 'auto'; row.style.paddingRight = `${Math.max(0, b.right - a.right - pad)}px`;
+  row.style.paddingLeft = `${Math.max(0, a.left - b.left - box.clientLeft - pad)}px`; row.style.paddingRight = `${Math.max(0, b.right - a.right - pad)}px`;
 }
 function place() {
-  const box = chatBox(), text = target?.isConnected && target.querySelector('.mes_text');
-  if (text) { if (denHost.parentElement !== text.parentElement) { text.before(denHost); row.remove(); } if (held !== target) hold(target); }
-  else { if (box.lastElementChild !== row) { lineUp(); box.append(row); } if (denHost.parentElement !== row) row.append(denHost); }
+  const box = chatBox();
+  if (box.lastElementChild !== row) { lineUp(); box.append(row); }
+  if (denHost.parentElement !== row) row.append(denHost);
+  if (target?.isConnected && held !== target) hold(target);
 }
-/** 맨 아래를 보고 있었다면 방이 펼쳐지는 동안 같이 내려간다. 사용자가 손을 대면 멈춘다. */
-let following = 0;
+/** 맨 아래를 보고 있었다면 방이 펼쳐지거나 답변 칸, 그림이 붙어 길어질 때 같이 내려간다. 위로 올려 보고 있으면 그대로 둔다. */
+let stuck = false;
+const shown = () => state() === 'wait' || state() === 'ready';
 function atBottom() { const box = chatBox(); return box.scrollHeight - box.scrollTop - box.clientHeight < 160; }
-function follow() {
-  const box = chatBox(), until = performance.now() + 700, mine = ++following, quit = () => { following++; };
-  for (const type of ['touchstart', 'wheel', 'pointerdown']) box.addEventListener(type, quit, { passive: true, once: true });
-  // 기기가 느려 늦게 펼쳐져도 끝나는 순간 한 번 더 맞춘다
-  denHost.shadowRoot.addEventListener('transitionend', () => { if (mine === following) box.scrollTop = box.scrollHeight; }, { once: true });
-  (function step() { if (mine !== following) return; box.scrollTop = box.scrollHeight; if (performance.now() < until) setTimeout(step, 30); })();
-}
+const grows = new ResizeObserver(() => { if (stuck && shown()) { const box = chatBox(); box.scrollTop = box.scrollHeight; } });
+for (const type of ['touchstart', 'wheel']) document.addEventListener(type, () => { if (shown()) stuck = false; }, { passive: true });
+for (const type of ['touchend', 'wheel']) document.addEventListener(type, () => { if (shown()) setTimeout(() => { stuck = atBottom(); }, 500); }, { passive: true });
 const watcher = new MutationObserver((list) => {
   if (!active) return;
   const mes = lastMes();
   for (const { addedNodes } of list) for (const n of addedNodes) if (n === mes && n.getAttribute('is_user') === 'false' && n.getAttribute('is_system') !== 'true') target = n;
   // 한 번에 받는 답변은 도착을 알린 뒤에 답변 칸이 붙는다
-  if (state() === 'wait' || (state() === 'ready' && target)) { const low = atBottom(); place(); low && follow(); }
+  if (state() === 'wait' || (state() === 'ready' && target)) place();
 });
 
 function start(type) {
@@ -198,8 +200,8 @@ function start(type) {
   if (state() === 'wait') return place();
   wake = setTimeout(() => {
     if (!active || !generating()) return;
-    const low = atBottom(); place();
-    begin(type === 'swipe' ? replies() : replies() + (target ? 0 : 1)); low && follow();
+    stuck = atBottom(); grows.disconnect(); grows.observe(row); place();
+    begin(type === 'swipe' ? replies() : replies() + (target ? 0 : 1));
   }, DELAY);
 }
 /** 글자가 나오기 시작했거나 답변이 다 왔을 때 */

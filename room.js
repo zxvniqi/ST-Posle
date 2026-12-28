@@ -28,7 +28,7 @@ function shell(className, html) {
   const host = document.createElement('div'); host.className = className;
   host.attachShadow({ mode: 'open' }).innerHTML = `<style>${css}</style>${html}`;
   // 방 안에서 누르고 쓰는 것이 채팅의 단축키나 넘기기로 번지지 않게 한다
-  for (const type of ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'keydown', 'keyup', 'keypress']) host.addEventListener(type, e => { if (e.key !== 'Escape') e.stopPropagation(); }, { passive: true });
+  for (const type of ['click', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'keydown', 'keyup', 'keypress']) host.addEventListener(type, e => { if (e.key !== 'Escape') e.stopPropagation(); }, { passive: true });
   return host;
 }
 /** 채팅 안에 붙는 방과, 따로 여는 창 */
@@ -1374,11 +1374,12 @@ export function arrive() {
 }
 export function openAnswer() {
   if (!live()) return;
+  const asked = mode === 'ready';
   if (hatch?.popped && !hatch.shown) reveal();
   mode = 'text'; if (item && !item.vx) BAG.food[item.food]++; item = ball = null; tray(false);
   if (!reading && !naming) { go('wave'); S.stage && puff(1); } sync();
   if (earned) bits.push({ k: 'pic', col: 'coin', x: pet.x + 17, y: FEET - 16, vx: 0, vy: -16, g: 0, t: 0, life: 1 });
-  later(() => { Hook.release(); if (!reading && !naming) fold(); }, 900);
+  later(() => { Hook.release(asked); if (!reading && !naming) fold(); }, 900);
 }
 /** 방을 접는다. 다 접히면 채팅에서 떼어 낸다. */
 function fold() {
