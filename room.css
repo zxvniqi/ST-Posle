@@ -252,8 +252,8 @@ canvas { image-rendering: pixelated; }
 .set i::before { content: ''; display: block; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .2s; }
 .set [aria-checked="true"] i { background: #ef8fa3; }
 .set [aria-checked="true"] i::before { transform: translateX(14px); }
-.warm { width: 62px; height: 8px; margin-top: 6px; padding: 2px; box-sizing: border-box; background: color-mix(in srgb, var(--text) 16%, transparent); clip-path: polygon(2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px), 0 2px, 2px 2px); }
-.warm i { display: block; height: 100%; background: #f0a94e; transition: width .6s; }
+.warm { display: flex; gap: 4px; margin-top: 6px; }
+.warm span { width: 9px; height: 9px; border-radius: 2px; background: linear-gradient(90deg, #f0a94e var(--f, 0%), color-mix(in srgb, var(--text) 18%, transparent) var(--f, 0%)); }
 .head [data-tab] { white-space: nowrap; }
 @media (max-width: 350px) { .head [data-tab] { padding: 5px 4px; font-size: 13px; } .coins { padding: 3px 7px 3px 5px; font-size: 12.5px; } .head .x { width: 26px; } }
 .empty { padding: 26px 10px 30px; text-align: center; opacity: .6; }

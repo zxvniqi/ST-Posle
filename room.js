@@ -1404,7 +1404,8 @@ export function close() {
 function sync() {
   $('#name').textContent = S.stage && !S.secret ? nameOf(S.id) : eggOf().name;
   // 알일 때는 부화 게이지, 깨어난 뒤에는 하트
-  $('#pips').className = S.stage ? 'pips' : 'warm'; $('#pips').innerHTML = !S.stage ? `<i style="width:${S.grown / PIPS * 100}%"></i>` : Array.from({ length: PIPS }, (_, i) => `<span style="--f:${Math.max(0, Math.min(1, S.grown - i)) * 100}%"></span>`).join('');
+  const cells = S.stage ? PIPS : NEED[0], fill = S.stage ? S.grown : S.grown / PIPS * cells;
+  $('#pips').className = S.stage ? 'pips' : 'warm'; $('#pips').innerHTML = Array.from({ length: cells }, (_, i) => `<span style="--f:${Math.round(Math.max(0, Math.min(1, fill - i)) * 100)}%"></span>`).join('');
   denHost.shadowRoot.querySelectorAll('.acts button').forEach(b => { b.disabled = !S.stage && b.dataset.act !== 'pat'; });
   $('#peek').hidden = mode !== 'ready';
 }
