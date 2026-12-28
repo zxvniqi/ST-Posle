@@ -1,0 +1,245 @@
+/* 답변 대기 펫: 답변을 기다리는 동안 답변 자리에 펫의 방을 보여 준다.
+   이 파일은 실리태번과 이어지는 일을 맡는다. 방의 그림과 움직임은 room.js에 있다. */
+import { Hook, denHost, winHost, bind, newPet, answered, begin, arrive, cancel, close, openAnswer, show, state } from './room.js';
+
+const KEY = 'waiting_pet', DELAY = 2000;
+const ctx = () => SillyTavern.getContext();
+
+/* ---------- 저장 ---------- */
+const START = { enabled: true, ask: true, coins: 10, food: { fish: 1, berry: 1, cookie: 1, carrot: 1, pepper: 1, milk: 1 }, own: [], use: { wall: '', floor: '', curtain: '', rug: '', hang: '', top: '', lamp: '', bed: '', prop: [] }, dex: {}, box: [] };
+/** 모든 채팅이 같이 쓰는 것: 설정, 코인, 간식, 가구, 도감, 편지함 */
+function bag() {
+  const all = ctx().extensionSettings, mine = (all[KEY] ??= structuredClone(START));
+  for (const k in START) mine[k] ??= structuredClone(START[k]);
+  for (const k of ['food', 'use']) for (const n in START[k]) mine[k][n] ??= structuredClone(START[k][n]);
+  return mine;
+}
+/** 이 채팅의 펫. chatMetadata는 채팅을 바꾸면 새 객체가 되므로 늘 다시 읽는다. */
+function petHere() {
+  const meta = ctx().chatMetadata, pet = meta?.[KEY]; if (!pet) return;
+  // 분기나 체크포인트를 만들면 펫까지 복사된다. 복사된 채팅에는 새 알이 온다
+  const copied = meta.main_chat && (pet.home && meta.integrity ? pet.home !== meta.integrity : pet.from !== meta.main_chat);
+  return copied ? undefined : pet;
+}
+const chatId = () => ctx().chatId;
+const generating = () => document.body.dataset.generating === 'true';
+/** 마지막으로 저장한 모습. 달라진 쪽만 저장한다. */
+let bagWas = '', petWas = '';
+const petNow = () => JSON.stringify(petHere() ?? null);
+/** 방이나 창을 닫을 때 한 번 저장한다. 설정과 채팅 파일은 클 수 있어서 바뀐 것이 없으면 건너뛴다. */
+Hook.flush = () => {
+  const now = JSON.stringify(bag());
+  if (now !== bagWas) { bagWas = now; ctx().saveSettingsDebounced(); }
+  // 답변을 받는 중에는 답변과 함께 저장된다
+  if (chatId() && !generating() && petNow() !== petWas) { petWas = petNow(); ctx().saveMetadataDebounced(); }
+};
+document.addEventListener('visibilitychange', () => document.hidden && Hook.flush());
+
+/* ---------- 답변 세기 ---------- */
+/** 숨긴 답변은 세고, 실리태번이 띄운 안내는 세지 않는다. */
+const isReply = m => m && !m.is_user && !(m.is_system && m.extra?.type);
+const replies = () => ctx().chat.reduce((n, m) => n + (isReply(m) ? 1 : 0), 0);
+function meet() {
+  if (!chatId()) return false;
+  if (!petHere()) { 
+    const meta = ctx().chatMetadata, pet = newPet(bag(), replies());
+    if (meta.main_chat) pet.box = 0;
+    meta[KEY] = Object.assign(pet, { home: meta.integrity ?? '', from: meta.main_chat ?? '' });
+  }
+  bind(petHere(), bag()); return true;
+}
+/** 다시 받기, 넘기기, 지우고 다시 받기로는 늘지 않는다. */
+function count() {
+  const p = petHere(); if (!p) return;
+  const n = replies(); if (n <= p.seen) return;
+  p.seen = n; answered(); petWas = petNow();
+}
+
+/* ---------- 편지 ---------- */
+const INLINE = new Set(['P', 'BR', 'B', 'I', 'EM', 'STRONG', 'Q', 'SPAN', 'FONT', 'U', 'S', 'SMALL', 'BIG', 'RUBY', 'BLOCKQUOTE']);
+const NEVER = 'style, script, think, thinking, reasoning, details, table, pre, code, svg, button, select, iframe';
+/** 상태창, 코드, 생각 같은 것을 걷어 낸 본문 */
+function prose(mes) {
+  const text = String(mes ?? '').replace(/```[\s\S]*?(```|$)/g, '\n').replace(/~~~[\s\S]*?(~~~|$)/g, '\n').replace(/<!--[\s\S]*?-->/g, '').replace(/<(think|thinking|reasoning)\b[\s\S]*?<\/\1>/gi, '');
+  if (!text.includes('<')) return text;
+  const read = strict => {
+    const doc = new DOMParser().parseFromString(text.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n'), 'text/html');
+    doc.querySelectorAll(NEVER).forEach(e => e.remove());
+    if (strict) [...doc.body.querySelectorAll('*')].forEach(e => { INLINE.has(e.tagName) || e.remove(); });
+    return doc.body.textContent;
+  };
+  const strict = read(true); return strict.trim().length > 40 ? strict : read(false);
+}
+/** 답변을 문장으로 나눈다. 너무 짧거나 긴 문장은 빼고, 따옴표가 한쪽만 남으면 떼어 낸다. */
+function sentencesOf(mes) {
+  const plain = ctx().substituteParams(prose(mes)).replace(/!?\[[^\]]*\]\([^)]*\)/g, ' ').replace(/^\s*(#+|>|[-+]\s)\s*/gm, '').replace(/[*_`#~]/g, '').replace(/[“”]/g, '"');
+  return (plain.match(/[^.!?…\n]+[.!?…]*["'」』)]*/g) ?? []).map(s => s.trim())
+    .map(s => ((s.match(/"/g) ?? []).length % 2 ? s.replace(/^"|"$/g, '') : s).trim())
+    .filter(s => s.length >= 10 && s.length <= 70 && !/[|{}<>=\\]|https?:|^\W*[\w가-힣 ]{1,12}:/.test(s) && (s.match(/[\p{L}\s]/gu) ?? []).length > s.length * .75);
+}
+let lastMail = '';
+/** 지난 답변에서 문장 하나를 고른다. 첫 인사는 누구에게나 같으니 뺀다. early면 초반에서 고른다. */
+Hook.letter = (early) => {
+  const { chat, characterId, characters, groupId } = ctx(), list = []; let no = 0, talked = false;
+  chat.forEach((m, id) => { if (m.is_user) talked = true; if (!isReply(m)) return; no++; if (talked && no > 1 && !m.extra?.type) list.push({ m, id, no }); });
+  const last = list.length > 6 ? list.slice(0, -3) : list, from = early ? last.slice(0, 12) : last, kept = new Set(bag().box.map(b => b.text));
+  for (let i = 0; i < 24 && from.length; i++) {
+    const { m, id, no: n } = from.splice(Math.floor(Math.random() * from.length), 1)[0];
+    const fresh = sentencesOf(m.mes).filter(s => !kept.has(s) && s !== lastMail); if (!fresh.length) continue;
+    lastMail = fresh[Math.floor(Math.random() * fresh.length)];
+    return { no: n, id, text: lastMail, who: m.name, chat: chatId(), ...(groupId ? { group: groupId } : { avatar: characters[characterId]?.avatar }) };
+  }
+  return null;
+};
+/** 편지 속 문장이 나온 장면으로 간다. 다른 채팅이면 그 채팅을 연다. */
+Hook.visit = async (m) => {
+  if (generating()) return void toastr.info('답변을 다 받은 뒤에 볼 수 있어요');
+  try {
+    if (chatId() !== m.chat) {
+      const lost = () => toastr.info('이 편지의 채팅을 찾을 수 없어요');
+      if (m.group) {
+        if (!ctx().groups.find(g => g.id === m.group)?.chats?.includes(m.chat)) return void lost();
+        await ctx().openGroupChat(m.group, m.chat);
+      } else {
+        const who = ctx().characters.findIndex(c => c.avatar === m.avatar); if (who < 0) return void lost();
+        // 없는 채팅 이름으로 열면 빈 채팅이 새로 생기므로 있는지 먼저 본다
+        const r = await fetch('/api/characters/chats', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ avatar_url: m.avatar, simple: true }) }), files = r.ok ? await r.json() : [];
+        if (!Array.isArray(files) || !files.some(f => f.file_id === m.chat || f.file_name === `${m.chat}.jsonl`)) return void lost();
+        if (String(ctx().characterId) !== String(who) || ctx().groupId) await ctx().selectCharacterById(who);
+        if (chatId() !== m.chat) await ctx().openCharacterChat(m.chat);
+      }
+    }
+    const has = i => sentencesOf(ctx().chat[i]?.mes).includes(m.text), id = has(m.id) ? m.id : ctx().chat.findIndex((_, i) => has(i));
+    if (id < 0) return void toastr.info('그 문장이 있던 답변을 찾을 수 없어요');
+    await ctx().executeSlashCommandsWithOptions(`/chat-jump ${id}`);
+  } catch (e) { console.error('[답변 대기 펫]', e); }
+};
+
+/* ---------- 기념일 기록 ---------- */
+Hook.record = () => {
+  const { chat, timestampToMoment } = ctx(), days = new Map(); let letters = 0, first = null;
+  for (const m of chat) {
+    if (m.is_system && m.extra?.type) continue;
+    letters += String(m.mes ?? '').length;
+    const t = m.send_date ? timestampToMoment(m.send_date) : null; if (!t?.isValid?.()) continue;
+    if (!first || t.isBefore(first)) first = t;
+    const k = t.format('YYYY-MM-DD'); days.set(k, (days.get(k) ?? 0) + 1);
+  }
+  const best = [...days].sort((a, b) => b[1] - a[1])[0]?.[0], midnight = t => t.clone().startOf('day');
+  return {
+    days: first ? midnight(timestampToMoment(Date.now())).diff(midnight(first), 'days') + 1 : 1, letters,
+    best: best && days.size > 1 ? `${Number(best.slice(5, 7))}월 ${Number(best.slice(8))}일` : '',
+    kept: bag().box.filter(b => b.chat === chatId()).length,
+  };
+};
+
+/* ---------- 색 ---------- */
+Hook.chatOpen = () => !!chatId();
+Hook.ask = () => bag().ask;
+Hook.colors = () => {
+  const css = getComputedStyle(document.documentElement), read = (name, fall) => {
+    const c = css.getPropertyValue(name).trim() || fall, q = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    q.fillStyle = c; q.fillRect(0, 0, 1, 1); return [...q.getImageData(0, 0, 1, 1).data];
+  };
+  const text = read('--SmartThemeBodyColor', '#dcdad5'), dark = (text[0] * .3 + text[1] * .59 + text[2] * .11) > 128;
+  const over = (top, under) => under.map((u, i) => Math.round(top[i] * top[3] / 255 + u * (1 - top[3] / 255))), rgb = c => `rgb(${c.slice(0, 3).join(', ')})`;
+  // 반투명한 테마가 많아서 뒤가 비치지 않는 색으로 바꿔 쓴다
+  const chat = over(read('--SmartThemeBlurTintColor', 'transparent'), dark ? [29, 31, 37] : [251, 250, 247]), lum = chat[0] * .3 + chat[1] * .59 + chat[2] * .11;
+  const base = dark === lum < 128 ? chat : dark ? [29, 31, 37] : [251, 250, 247];
+  return { dark, text: rgb([...text.slice(0, 3)]), chat: rgb(base), quote: rgb(read('--SmartThemeQuoteColor', dark ? '#dda66f' : '#a9683c')) };
+};
+
+/* ---------- 방을 놓을 자리 ----------
+   답변 칸이 생기기 전에는 채팅 맨 아래 빈 줄에, 생기면 그 안의 글 자리로 옮긴다. 채팅 내용에는 아무것도 쓰지 않는다. */
+const chatBox = () => document.getElementById('chat');
+const row = Object.assign(document.createElement('div'), { className: 'waitingpet_row' });
+let active = null, target = null, held = null, wake = 0;
+function hold(mes) { release(); held = mes; mes.classList.add('waitingpet_hold'); }
+function release() { held?.classList.remove('waitingpet_hold'); held = null; }
+Hook.release = release;
+Hook.gone = () => { denHost.remove(); row.remove(); if (state() === 'off') target = null; };
+const lastMes = () => [...chatBox().querySelectorAll(':scope > .mes')].at(-1);
+/** 방이 있을 자리의 왼쪽 여백과 폭을 다른 답변의 글 자리에 맞춘다. */
+function lineUp() {
+  const box = chatBox(), like = [...box.querySelectorAll(':scope > .mes .mes_text')].filter(e => e.offsetWidth > 80).at(-1); if (!like) return;
+  const a = like.getBoundingClientRect(), b = box.getBoundingClientRect(), pad = parseFloat(getComputedStyle(box).paddingLeft) || 0;
+  row.style.paddingLeft = `${Math.max(0, a.left - b.left - box.clientLeft - pad)}px`; row.style.width = 'auto'; row.style.paddingRight = `${Math.max(0, b.right - a.right - pad)}px`;
+}
+function place() {
+  const box = chatBox(), text = target?.isConnected && target.querySelector('.mes_text');
+  if (text) { if (denHost.parentElement !== text.parentElement) { text.before(denHost); row.remove(); } if (held !== target) hold(target); }
+  else { if (box.lastElementChild !== row) { lineUp(); box.append(row); } if (denHost.parentElement !== row) row.append(denHost); }
+}
+/** 맨 아래를 보고 있었다면 방이 펼쳐지는 동안 같이 내려간다. 사용자가 손을 대면 멈춘다. */
+let following = 0;
+function atBottom() { const box = chatBox(); return box.scrollHeight - box.scrollTop - box.clientHeight < 160; }
+function follow() {
+  const box = chatBox(), until = performance.now() + 700, mine = ++following, quit = () => { following++; };
+  for (const type of ['touchstart', 'wheel', 'pointerdown']) box.addEventListener(type, quit, { passive: true, once: true });
+  // 기기가 느려 늦게 펼쳐져도 끝나는 순간 한 번 더 맞춘다
+  denHost.shadowRoot.addEventListener('transitionend', () => { if (mine === following) box.scrollTop = box.scrollHeight; }, { once: true });
+  (function step() { if (mine !== following) return; box.scrollTop = box.scrollHeight; if (performance.now() < until) setTimeout(step, 30); })();
+}
+const watcher = new MutationObserver((list) => {
+  if (!active) return;
+  const mes = lastMes();
+  for (const { addedNodes } of list) for (const n of addedNodes) if (n === mes && n.getAttribute('is_user') === 'false' && n.getAttribute('is_system') !== 'true') target = n;
+  // 한 번에 받는 답변은 도착을 알린 뒤에 답변 칸이 붙는다
+  if (state() === 'wait' || (state() === 'ready' && target)) { const low = atBottom(); place(); low && follow(); }
+});
+
+function start(type) {
+  clearTimeout(wake);
+  if (!bag().enabled || !meet()) return;
+  // 앞 답변을 열지 않은 채 다음 답변을 받으면 앞 답변은 그냥 보여 준다
+  if (state() === 'ready' || state() === 'text') close();
+  active = { type }; target = type === 'swipe' ? lastMes() : null;
+  watcher.disconnect(); watcher.observe(chatBox(), { childList: true });
+  if (state() === 'wait') return place();
+  wake = setTimeout(() => {
+    if (!active || !generating()) return;
+    const low = atBottom(); place();
+    begin(type === 'swipe' ? replies() : replies() + (target ? 0 : 1)); low && follow();
+  }, DELAY);
+}
+/** 글자가 나오기 시작했거나 답변이 다 왔을 때 */
+function came() { clearTimeout(wake); if (state() === 'wait') arrive(); }
+function stop() { clearTimeout(wake); active = null; watcher.disconnect(); }
+/** 답변 없이 끝났는지 잠깐 뒤에 본다. 바로 이어지는 생성(그룹, 도구 부르기)이면 그대로 둔다. */
+function ended() { setTimeout(() => { if (generating()) return; stop(); if (state() === 'wait') cancel(); }, 500); }
+const OURS = [undefined, '', 'normal', 'regenerate', 'swipe'];
+
+/* ---------- 메뉴와 설정 ---------- */
+function openWindow(tab = 'dex') { bind(petHere(), bag()); show(tab); }
+function buildMenu() {
+  const item = document.createElement('div'); item.id = 'waitingpet_menu'; item.className = 'list-group-item flex-container flexGap5 interactable'; item.tabIndex = 0; item.title = '도감, 가게, 옷장, 편지함';
+  item.innerHTML = '<div class="fa-solid fa-paw extensionsMenuExtensionButton"></div><span>펫</span>'; item.addEventListener('click', () => openWindow());
+  document.getElementById('extensionsMenu')?.append(item);
+}
+function buildSettings() {
+  document.getElementById('extensions_settings2')?.insertAdjacentHTML('beforeend', `<div class="waitingpet_settings"><div class="inline-drawer">
+    <div class="inline-drawer-toggle inline-drawer-header"><b>답변 대기 펫</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
+    <div class="inline-drawer-content">
+      <label class="checkbox_label" for="waitingpet_enabled"><input id="waitingpet_enabled" type="checkbox"><span>답변을 기다리는 동안 펫 보기</span></label>
+      <label class="checkbox_label" for="waitingpet_ask"><input id="waitingpet_ask" type="checkbox"><span>답변이 와도 내가 누를 때 열기</span></label>
+    </div></div></div>`);
+  for (const k of ['enabled', 'ask']) {
+    const box = document.getElementById(`waitingpet_${k}`); if (!box) continue; box.checked = bag()[k];
+    box.addEventListener('change', () => { bag()[k] = box.checked; ctx().saveSettingsDebounced(); if (k === 'enabled' && !box.checked) { stop(); close(); } });
+  }
+}
+
+/* ---------- 시작 ---------- */
+{
+  const { eventSource, event_types: on } = ctx();
+  bind(null, bag()); bagWas = JSON.stringify(bag()); document.body.append(winHost);
+  buildMenu(); buildSettings();
+  eventSource.on(on.GENERATION_STARTED, (type, _options, dryRun) => { if (!dryRun && OURS.includes(type)) start(type); });
+  eventSource.on(on.STREAM_TOKEN_RECEIVED, text => { if (active && String(text ?? '').trim()) came(); });
+  eventSource.on(on.MESSAGE_RECEIVED, (_id, type) => {
+    if (['first_message', 'command', 'extension', 'impersonate'].includes(type) || !bag().enabled) return;
+    if (petHere()) { bind(petHere(), bag()); count(); } if (active) came();
+  });
+  eventSource.on(on.GENERATION_ENDED, ended); eventSource.on(on.GENERATION_STOPPED, ended);
+  eventSource.on(on.CHAT_CHANGED, () => { stop(); close(); show(''); bind(petHere(), bag()); petWas = petNow(); });
+}

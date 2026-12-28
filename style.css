@@ -1,0 +1,7 @@
+/* 방과 창의 모양은 room.css에 있고 섀도 DOM 안에서만 쓰인다. 여기는 채팅에 직접 닿는 것만. */
+.waitingpet_row { box-sizing: border-box; padding: 4px 0 10px; }
+.waitingpet_den { display: block; }
+/* 실리태번은 html에 변형이 걸려 있어 fixed가 화면에 맞지 않는다. 화면에 꽉 찬 body를 기준으로 놓는다. */
+.waitingpet_win { position: absolute; inset: 0; z-index: 31000; pointer-events: none; }
+/* 답변을 열기 전까지 글을 가린다. 폭은 그대로 두어 안쪽 화면이 크기를 잘못 재지 않는다. */
+.waitingpet_hold .mes_text { height: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; opacity: 0 !important; }
