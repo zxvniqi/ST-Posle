@@ -24,6 +24,8 @@ function petHere() {
 }
 const chatId = () => ctx().chatId;
 const generating = () => document.body.dataset.generating === 'true';
+/** 사용자가 누른 QR이나 입력창의 슬래시 명령이 돌고 있는지 */
+const scripting = () => !!document.querySelector('#form_sheld.isExecutingCommandsFromChatInput');
 /** 마지막으로 저장한 모습. 달라진 쪽만 저장한다. */
 let bagWas = '', petWas = '';
 const petNow = () => JSON.stringify(petHere() ?? null);
@@ -207,7 +209,7 @@ function start(type) {
   watcher.disconnect(); watcher.observe(chatBox(), { childList: true });
   if (state() === 'wait') return place();
   wake = setTimeout(() => {
-    if (!active || !generating()) return;
+    if (!active || !making()) return;
     stuck = atBottom(); grows.disconnect(); grows.observe(row); buildRow(); place();
     begin(type === 'swipe' ? replies() : replies() + (target ? 0 : 1));
   }, DELAY);
@@ -216,8 +218,21 @@ function start(type) {
 function came() { clearTimeout(wake); if (state() === 'wait') arrive(); }
 function stop() { clearTimeout(wake); active = null; watcher.disconnect(); }
 /** 답변 없이 끝났는지 잠깐 뒤에 본다. 바로 이어지는 생성(그룹, 도구 부르기)이면 그대로 둔다. */
-function ended() { setTimeout(() => { if (generating()) return; stop(); if (state() === 'wait') cancel(); }, 500); }
+function ended() {
+  const was = active; if (was) was.done = true;
+  // QR은 만든 답변을 채팅에 넣기까지 시간이 걸릴 수 있어 QR이 끝날 때까지 조금 더 기다린다
+  const look = (left) => setTimeout(() => {
+    if (making() || active !== was) return;
+    if (was?.type === 'quiet' && state() === 'wait' && scripting() && left > 0) return void look(left - 1);
+    stop(); if (state() === 'wait') cancel();
+  }, 500);
+  look(8);
+}
+/** 답변을 만드는 중인지. QR은 답변을 뒤에서 만들어(quiet) 다 되면 채팅에 넣는다. */
+const making = () => active?.type === 'quiet' ? !active.done && scripting() : generating();
 const OURS = [undefined, '', 'normal', 'regenerate', 'swipe'];
+/** 요약이나 번역 같은 뒷작업도 quiet라서 QR이 돌고 있을 때만 답변으로 본다 */
+const ours = type => OURS.includes(type) || (type === 'quiet' && scripting());
 
 /* ---------- 메뉴 ---------- */
 function openWindow(tab = 'dex') { bind(petHere(), bag()); show(tab); }
@@ -237,10 +252,10 @@ Hook.option = (key, value) => {
   const { eventSource, event_types: on } = ctx();
   bind(null, bag()); bagWas = JSON.stringify(bag()); document.body.append(winHost);
   buildMenu();
-  eventSource.on(on.GENERATION_STARTED, (type, _options, dryRun) => { if (!dryRun && OURS.includes(type)) start(type); });
+  eventSource.on(on.GENERATION_STARTED, (type, _options, dryRun) => { if (!dryRun && ours(type)) start(type); });
   eventSource.on(on.STREAM_TOKEN_RECEIVED, text => { if (active && String(text ?? '').trim()) came(); });
   eventSource.on(on.MESSAGE_RECEIVED, (_id, type) => {
-    if (['first_message', 'command', 'extension', 'impersonate'].includes(type) || !bag().enabled) return;
+    if (['first_message', 'extension', 'impersonate'].includes(type) || (type === 'command' && active?.type !== 'quiet') || !bag().enabled) return;
     if (petHere()) { bind(petHere(), bag()); count(); } if (active) came();
   });
   eventSource.on(on.GENERATION_ENDED, ended); eventSource.on(on.GENERATION_STOPPED, ended);
