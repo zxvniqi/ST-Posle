@@ -1,5 +1,6 @@
 /* 답변 대기 펫: 답변을 기다리는 동안 답변 자리에 펫의 방을 보여 준다.
    이 파일은 실리태번과 이어지는 일을 맡는다. 방의 그림과 움직임은 room.js에 있다. */
+import { bubbleFrom } from './bubble.js';
 import { Hook, denHost, winHost, bind, newPet, answered, begin, arrive, cancel, close, openAnswer, show, state } from './room.js';
 
 const KEY = 'waiting_pet', DELAY = 2000;
@@ -150,29 +151,36 @@ Hook.colors = () => {
 };
 
 /* ---------- 방을 놓을 자리 ----------
-   방은 채팅 맨 아래 줄에 있고, 새 답변 칸은 열 때까지 접어 둔다. 그래서 답변이 와도 화면이 움직이지 않는다. 채팅 내용에는 아무것도 쓰지 않는다. */
+   답변이 올 자리에 프사와 이름이 있는 칸을 먼저 두고 그 본문 자리에 방을 넣는다. 진짜 답변 칸은 열 때까지 접어 두었다가
+   열면 바꿔 끼운다. 그래서 답변이 와도 화면이 움직이지 않는다. 채팅 내용에는 아무것도 쓰지 않는다. */
 const chatBox = () => document.getElementById('chat');
 const row = Object.assign(document.createElement('div'), { className: 'waitingpet_row' });
 let active = null, target = null, held = null, wake = 0;
 function hold(mes) { release(); held = mes; mes.classList.add('waitingpet_hold'); }
 function release() { held?.classList.remove('waitingpet_hold'); held = null; }
-/** opened: 사용자가 답변을 열었을 때. 이름과 글 첫머리가 보이는 자리로 간다. */
+/** 접어 둔 답변을 편다. opened면 사용자가 연 것이라 이름과 글 첫머리가 보이는 자리로 간다. */
 Hook.release = (opened) => {
-  const mes = held; release(); if (!opened || !mes) return;
-  const box = chatBox(), text = mes.querySelector('.mes_text'); if (text) box.scrollTop += text.getBoundingClientRect().top - box.getBoundingClientRect().top - 96;
+  const mes = held; release(); if (!mes) return;
+  const box = chatBox(), text = mes.querySelector('.mes_text');
+  if (text && denHost.isConnected) { text.before(denHost); row.remove(); void denHost.offsetHeight; }
+  if (opened && text) box.scrollTop += (denHost.isConnected ? denHost : text).getBoundingClientRect().top - box.getBoundingClientRect().top - 96;
 };
 Hook.gone = () => { grows.disconnect(); denHost.remove(); row.remove(); if (state() === 'off') target = null; };
 const lastMes = () => [...chatBox().querySelectorAll(':scope > .mes')].at(-1);
-/** 방이 있을 자리의 왼쪽 여백과 폭을 다른 답변의 글 자리에 맞춘다. */
-function lineUp() {
-  const box = chatBox(), wide = who => [...box.querySelectorAll(`:scope > .mes${who} .mes_text`)].filter(e => e.offsetWidth > 80).at(-1), like = wide('[is_user="false"]') ?? wide(''); if (!like) return;
-  const a = like.getBoundingClientRect(), b = box.getBoundingClientRect(), pad = parseFloat(getComputedStyle(box).paddingLeft) || 0;
-  row.style.paddingLeft = `${Math.max(0, a.left - b.left - box.clientLeft - pad)}px`; row.style.paddingRight = `${Math.max(0, b.right - a.right - pad)}px`;
+/** 답변할 캐릭터의 칸 모양을 만든다. 본뜰 답변이 없으면 방만 놓는다. */
+function buildRow() {
+  row.replaceChildren(); row.append(denHost);
+  const { characters, characterId, name2, chat, timestampToMoment, getThumbnailUrl } = ctx(), who = characters[characterId], name = who?.name ?? name2;
+  const all = [...chatBox().querySelectorAll(':scope > .mes[is_user="false"]:not([is_system="true"])')].filter(m => m.querySelector('.mes_text')?.offsetWidth > 80);
+  const from = target ?? all.findLast(m => m.getAttribute('ch_name') === name) ?? all.at(-1); if (!from) return;
+  try {
+    const made = bubbleFrom(from, { name: target?.getAttribute('ch_name') ?? name, avatar: who && getThumbnailUrl('avatar', who.avatar), no: target ? chat.length - 1 : chat.length, time: timestampToMoment(Date.now()).format('LL LT') });
+    if (made) { row.append(made.root); made.text.append(denHost); }
+  } catch (e) { console.error('[답변 대기 펫]', e); }
 }
 function place() {
   const box = chatBox();
-  if (box.lastElementChild !== row) { lineUp(); box.append(row); }
-  if (denHost.parentElement !== row) row.append(denHost);
+  if (box.lastElementChild !== row) box.append(row);
   if (target?.isConnected && held !== target) hold(target);
 }
 /** 맨 아래를 보고 있었다면 방이 펼쳐지거나 답변 칸, 그림이 붙어 길어질 때 같이 내려간다. 위로 올려 보고 있으면 그대로 둔다. */
@@ -187,7 +195,7 @@ const watcher = new MutationObserver((list) => {
   const mes = lastMes();
   for (const { addedNodes } of list) for (const n of addedNodes) if (n === mes && n.getAttribute('is_user') === 'false' && n.getAttribute('is_system') !== 'true') target = n;
   // 한 번에 받는 답변은 도착을 알린 뒤에 답변 칸이 붙는다
-  if (state() === 'wait' || (state() === 'ready' && target)) place();
+  if (state() === 'wait' || (target && row.contains(denHost))) place();
 });
 
 function start(type) {
@@ -200,7 +208,7 @@ function start(type) {
   if (state() === 'wait') return place();
   wake = setTimeout(() => {
     if (!active || !generating()) return;
-    stuck = atBottom(); grows.disconnect(); grows.observe(row); place();
+    stuck = atBottom(); grows.disconnect(); grows.observe(row); buildRow(); place();
     begin(type === 'swipe' ? replies() : replies() + (target ? 0 : 1));
   }, DELAY);
 }
@@ -211,31 +219,24 @@ function stop() { clearTimeout(wake); active = null; watcher.disconnect(); }
 function ended() { setTimeout(() => { if (generating()) return; stop(); if (state() === 'wait') cancel(); }, 500); }
 const OURS = [undefined, '', 'normal', 'regenerate', 'swipe'];
 
-/* ---------- 메뉴와 설정 ---------- */
+/* ---------- 메뉴 ---------- */
 function openWindow(tab = 'dex') { bind(petHere(), bag()); show(tab); }
 function buildMenu() {
-  const item = document.createElement('div'); item.id = 'waitingpet_menu'; item.className = 'list-group-item flex-container flexGap5 interactable'; item.tabIndex = 0; item.title = '도감, 가게, 옷장, 편지함';
+  const item = document.createElement('div'); item.id = 'waitingpet_menu'; item.className = 'list-group-item flex-container flexGap5 interactable'; item.tabIndex = 0; item.title = '도감, 가게, 옷장, 편지함, 설정';
   item.innerHTML = '<div class="fa-solid fa-paw extensionsMenuExtensionButton"></div><span>펫</span>'; item.addEventListener('click', () => openWindow());
   document.getElementById('extensionsMenu')?.append(item);
 }
-function buildSettings() {
-  document.getElementById('extensions_settings2')?.insertAdjacentHTML('beforeend', `<div class="waitingpet_settings"><div class="inline-drawer">
-    <div class="inline-drawer-toggle inline-drawer-header"><b>답변 대기 펫</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
-    <div class="inline-drawer-content">
-      <label class="checkbox_label" for="waitingpet_enabled"><input id="waitingpet_enabled" type="checkbox"><span>답변을 기다리는 동안 펫 보기</span></label>
-      <label class="checkbox_label" for="waitingpet_ask"><input id="waitingpet_ask" type="checkbox"><span>답변이 와도 내가 누를 때 열기</span></label>
-    </div></div></div>`);
-  for (const k of ['enabled', 'ask']) {
-    const box = document.getElementById(`waitingpet_${k}`); if (!box) continue; box.checked = bag()[k];
-    box.addEventListener('change', () => { bag()[k] = box.checked; ctx().saveSettingsDebounced(); if (k === 'enabled' && !box.checked) { stop(); close(); } });
-  }
-}
+/** 펫 창의 설정. 켜기와 답변 여는 방식 */
+Hook.option = (key, value) => {
+  if (value === undefined) return bag()[key];
+  bag()[key] = value; if (key === 'enabled' && !value) { stop(); close(); }
+};
 
 /* ---------- 시작 ---------- */
 {
   const { eventSource, event_types: on } = ctx();
   bind(null, bag()); bagWas = JSON.stringify(bag()); document.body.append(winHost);
-  buildMenu(); buildSettings();
+  buildMenu();
   eventSource.on(on.GENERATION_STARTED, (type, _options, dryRun) => { if (!dryRun && OURS.includes(type)) start(type); });
   eventSource.on(on.STREAM_TOKEN_RECEIVED, text => { if (active && String(text ?? '').trim()) came(); });
   eventSource.on(on.MESSAGE_RECEIVED, (_id, type) => {

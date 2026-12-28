@@ -243,4 +243,15 @@ canvas { image-rendering: pixelated; }
 .den { max-width: 420px; }
 .who { height: 44px; padding: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; line-height: 1.2; }
 .who span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head .gear { margin-right: -4px; }
+.gear svg { width: 17px; height: 17px; }
+.head .gear[aria-selected="true"] { opacity: 1; background: none; }
+.set { padding: 0 4px; }
+.set button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 6px; text-align: left; }
+.set i { flex: none; width: 32px; height: 18px; padding: 2px; border-radius: 99px; background: color-mix(in srgb, var(--text) 22%, transparent); transition: background .2s; }
+.set i::before { content: ''; display: block; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.set [aria-checked="true"] i { background: #ef8fa3; }
+.set [aria-checked="true"] i::before { transform: translateX(14px); }
+.head [data-tab] { white-space: nowrap; }
+@media (max-width: 350px) { .head [data-tab] { padding: 5px 4px; font-size: 13px; } .coins { padding: 3px 7px 3px 5px; font-size: 12.5px; } .head .x { width: 26px; } }
 .empty { padding: 26px 10px 30px; text-align: center; opacity: .6; }

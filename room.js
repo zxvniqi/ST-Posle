@@ -21,7 +21,7 @@ const DEN = `<div class="den gone" id="den"><div>
 </div></div>`;
 const WIN = `<div class="veil" id="veil" hidden></div>
 <section class="win" id="win" role="dialog" aria-label="펫" hidden>
-  <div class="head" id="head"><button data-tab="dex">도감</button><button data-tab="shop">가게</button><button data-tab="closet">옷장</button><button data-tab="box">편지함</button><span class="coins" id="coins"></span><button class="x" data-tab="" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <div class="head" id="head"><button data-tab="dex">도감</button><button data-tab="shop">가게</button><button data-tab="closet">옷장</button><button data-tab="box">편지함</button><span class="coins" id="coins"></span><button class="x gear" data-tab="set" title="설정" aria-label="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.18-2.8l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9.9 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="x" data-tab="" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
   <div class="body" id="body"></div>
 </section>`;
 function shell(className, html) {
@@ -37,7 +37,7 @@ const $ = q => denHost.shadowRoot.querySelector(q) ?? winHost.shadowRoot.querySe
 
 /* ---------- 상태 ---------- */
 /** index.js가 채워 넣는다. */
-export const Hook = { flush() {}, letter: () => null, record: () => ({}), visit() {}, release() {}, gone() {}, chatOpen: () => false, colors: () => ({}), ask: () => true };
+export const Hook = { flush() {}, letter: () => null, record: () => ({}), visit() {}, release() {}, gone() {}, chatOpen: () => false, colors: () => ({}), ask: () => true, option: () => true };
 /** 아직 펫이 없는 채팅에서 쓰는 빈 자리 */
 const NOBODY = () => ({ id: '고양이/cheese', stage: 0, grown: 0, secret: true, crack: 0, name: '', wear: ['', '', '', '', ''], crave: '' });
 /** P: 이 채팅의 펫, B: 모든 채팅이 같이 쓰는 것 */
@@ -1242,6 +1242,10 @@ function stampRow(id) {
   return el('div', { className: 'stamps' }, ...Object.keys(FOODS).map(f => el('i', { className: e.stamps.includes(f) ? 'on' : '', title: FOODS[f][0] }, picture(f, 1))), last);
 }
 const VIEWS = {
+  set() {
+    return [el('div', { className: 'set' }, ...[['enabled', '답변을 기다리는 동안 펫 보기'], ['ask', '답변이 와도 내가 누를 때 열기']].map(([key, label]) => {
+      const b = el('button', { onclick: () => { Hook.option(key, !Hook.option(key)); show(); } }, el('span', { textContent: label }), el('i')); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(Hook.option(key))); return b; }))];
+  },
   dex() {
     look ??= S.stage && !S.secret ? S.id : Object.keys(PET).find(met) ?? '고양이/cheese';
     const e = here(look) ? me() : DEX(look), ok = met(look), known = g => Object.keys(PET).some(k => PET[k].g === g && met(k)), g = groupOf(look);
