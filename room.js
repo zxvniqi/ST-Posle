@@ -930,7 +930,10 @@ function drawEgg(x) {
 const PERIOD = { sit: 3, walk: .9, eat: .5, sleep: 3.4 };
 function drawPet() {
   const { x, state } = pet; if (!S.stage) return drawEgg(x);
-  const baby = S.stage === 1, run = ['chase', 'fetch'].includes(state), pose = pet.state === 'held' ? 'sleep' : ['walk', 'goto', 'hunt', 'chase', 'carry', 'fetch', 'bring'].includes(state) ? 'walk' : ['eat', 'sleep'].includes(state) ? state : 'sit';
+  const baby = S.stage === 1, run = ['chase', 'fetch'].includes(state);
+  let pose = pet.state === 'held' ? 'sleep' : ['walk', 'goto', 'hunt', 'chase', 'carry', 'fetch', 'bring'].includes(state) ? 'walk' : ['eat', 'sleep'].includes(state) ? state : 'sit';
+  // 뛰어오르는 동안에는 발을 움직이지 않는다
+  if (pose === 'walk' && (state === 'hunt' || pet.y > 0)) pose = 'sit';
   const mood = state === 'sneeze' ? (pet.t < .45 ? 'shut' : 'eat') : state === 'eat' ? (time % .5 < .25 ? 'eat' : 'open') : state === 'sleep' || state === 'held' ? 'shut' : ['happy', 'love', 'yuck'].includes(pet.mood) ? pet.mood : time % 4.1 < .14 ? 'shut' : 'open';
   if (!pet.bed) shadow(x, (baby ? 6 : 8) - Math.min(3, pet.y * .3));
   const spin = state === 'do' && pet.act === 'roll' ? Math.floor(pet.t / pet.until * 8) % 4 * (pet.t < pet.until / 2 ? 1 : -1) : 0;
@@ -997,7 +1000,9 @@ function drawCrave() {
   const f = craving() || WISHES[wish]; if (!f || ['sleep', 'held', 'do', 'hunt'].includes(pet.state) || !live() || item || ball || mail || hatch || naming || (gift && !gift.open) || party?.no || pet.state === 'leave' || !small) return;
   const s = thing(f), x = Math.round(Math.max(12, Math.min(W - 12, pet.x + 13))), y = Math.round(petTop() - pet.y - 13 + Math.sin(time * 2.2) * .8), L = '#dcc3c9';
   for (let j = -9; j <= 9; j++) { const v = Math.abs(j) > 8 ? 6 : Math.abs(j) > 7 ? 8 : Math.abs(j) > 5 ? 9 : 10; px(x - v, y + j, v * 2 + 1, 1, L); if (Math.abs(j) < 9) px(x - v + 1, y + j, v * 2 - 1, 1, '#fffdfb'); }
-  px(x - 9, y + 10, 4, 3, L); px(x - 8, y + 10, 2, 2, '#fffdfb'); px(x - 11, y + 14, 2, 2, L);
+  // 펫 쪽으로 갈수록 가늘어지는 꼬리
+  px(x - 5, y + 9, 3, 1, '#fffdfb');
+  for (const [a, b, w] of [[-6, 10, 4], [-7, 11, 4], [-8, 12, 3], [-9, 13, 2]]) { px(x + a, y + b, w, 1, L); if (w > 2) px(x + a + 1, y + b, w - 2, 1, '#fffdfb'); }
   c.drawImage(s, x - (s.width >> 1), y - (s.height >> 1));
 }
 function once(what) {
@@ -1068,7 +1073,7 @@ Object.assign(ICONS, {
   can: { rows: ['....KKKK.....', '...K....K....', 'KK.K....K....', 'KBKKKKKKKK...', '.KBKBBBBBBK..', '..KBBBBBBBKK.', '...KBWBBBBK.K', '...KBWBBBBK.K', '...KBBBBBBKK.', '...KBBBBBBK..', '....KKKKKK...'], pal: { K: '#5b7f9c', B: '#9fcdec', W: '#e4f4fd' } },
   view: { rows: ['KKKKKKKKKKKKK', 'KBBBBBKBBBBBK', 'KBWWBBKBBBBBK', 'KWWWWBKBBYYBK', 'KBBBBBKBBYYBK', 'KKKKKKKKKKKKK', 'KBBBBBKBBBBBK', 'KBBBBBKBWWBBK', 'KGGBBBKWWWWBK', 'KGGGGGKGGGGGK', 'KKKKKKKKKKKKK'], pal: { K: '#b07a52', B: '#a9d8f5', W: '#ffffff', Y: '#ffd97a', G: '#9fd08c' } },
   pillow: { rows: ['.......LLLL..', '.........L...', '...LLL..L....', '....L..LLLL..', '...LLL.......', '.KKKKKKKKKKK.', 'KWWWWWWWWWWWK', 'KWPWWWWWWWPWK', 'KWWWWWWWWWWWK', 'KSWWWWWWWWWSK', '.KKKKKKKKKKK.'], pal: { K: '#c98a9a', W: '#fff6f8', P: '#ffb9c8', S: '#f3d9e0', L: '#8e84c4' } },
-  roll: { rows: ['....KKKKK....', '..KK.....KK..', '.K.........K.', '.K..........K', 'K........K..K', 'K.......KKK.K', '...........K.', '.............', '..RRRRRRRRR..', '.RPPRPPRPPRR.', 'RRRRRRRRRRRRR'], pal: { K: '#a08a96', R: '#ee9aa8', P: '#ffd9df' } },
+  roll: { rows: ['..KKKKKKKKKKK..', 'TKRRRRRRRRRRRKT', '.KRYYYYYYYYYRK.', 'TKRYRRRBRRRYRKT', '.KRYRRBWBRRYRK.', 'TKRYRRRBRRRYRKT', '.KRYYYYYYYYYRK.', 'TKRRRRRRRRRRRKT', '..KKKKKKKKKKK..'], pal: { K: '#a8505f', R: '#ee8f9b', Y: '#ffe3ae', B: '#8fb8dc', W: '#fffaf0', T: '#c9a070' } },
   frame: { rows: ['KKKKKKKKKKKKK', 'KWWWWWWWWWWWK', 'KWWWRRWRRWWWK', 'KWWRRRRRRRWWK', 'KWWRRRRRRRWWK', 'KWWWRRRRRWWWK', 'KWWWWRRRWWWWK', 'KWWWWWRWWWWWK', 'KWWWWWWWWWWWK', 'KKKKKKKKKKKKK'], pal: { K: '#a8764f', W: '#fff7ea', R: '#ec8a8f' } },
 });
 /** 바라던 일을 들어줬으면 하트를 두 칸의 8분의 1만큼 채운다 */
