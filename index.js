@@ -1,18 +1,18 @@
 /* 답변 대기 펫: 답변을 기다리는 동안 답변 자리에 펫의 방을 보여 준다.
    이 파일은 실리태번과 이어지는 일을 맡는다. 방의 그림과 움직임은 room.js에 있다. */
 import { bubbleFrom } from './bubble.js';
-import { Hook, denHost, winHost, bind, newPet, answered, begin, arrive, cancel, close, openAnswer, show, state } from './room.js';
+import { Hook, denHost, winHost, bind, newPet, purse, answered, begin, arrive, cancel, close, openAnswer, show, state } from './room.js';
 
 const KEY = 'waiting_pet', DELAY = 2000;
 const ctx = () => SillyTavern.getContext();
 
 /* ---------- 저장 ---------- */
-const START = { enabled: true, ask: true, coins: 10, food: { fish: 1, berry: 1, cookie: 1, carrot: 1, pepper: 1, milk: 1 }, own: [], use: { wall: '', floor: '', curtain: '', rug: '', hang: '', top: '', lamp: '', bed: '', prop: [] }, dex: {}, box: [] };
-/** 모든 채팅이 같이 쓰는 것: 설정, 코인, 간식, 가구, 도감, 편지함 */
+const START = { enabled: true, ask: true, birthday: '', own: [], use: { wall: '', floor: '', curtain: '', rug: '', hang: '', top: '', lamp: '', bed: '', prop: [] }, dex: {}, box: [] };
+/** 모든 채팅이 같이 쓰는 것: 설정, 가구, 도감, 편지함. 코인과 간식은 채팅마다 따로 있다. */
 function bag() {
   const all = ctx().extensionSettings, mine = (all[KEY] ??= structuredClone(START));
   for (const k in START) mine[k] ??= structuredClone(START[k]);
-  for (const k of ['food', 'use']) for (const n in START[k]) mine[k][n] ??= structuredClone(START[k][n]);
+  for (const n in START.use) mine.use[n] ??= structuredClone(START.use[n]);
   return mine;
 }
 /** 이 채팅의 펫. chatMetadata는 채팅을 바꾸면 새 객체가 되므로 늘 다시 읽는다. */
@@ -49,7 +49,15 @@ function meet() {
     if (meta.main_chat) pet.box = 0;
     meta[KEY] = Object.assign(pet, { home: meta.integrity ?? '', from: meta.main_chat ?? '' });
   }
-  bind(petHere(), bag()); return true;
+  fill(); bind(petHere(), bag()); return true;
+}
+/** 예전에는 코인과 간식을 모든 채팅이 같이 썼다. 남아 있던 것은 업데이트한 뒤 처음 여는 펫 채팅으로 옮긴다. */
+let moved = false;
+function fill() {
+  const pet = petHere(), all = bag(); if (!pet || pet.food && Object.keys(pet.food).length) return;
+  const base = purse(), old = moved ? null : all.food; Object.assign(pet, { coins: (old ? all.coins ?? 0 : base.coins) + (pet.due ?? 0), food: { ...base.food, ...old } }); delete pet.due; if (old) moved = true;
+  // 채팅에 먼저 저장하고 나서 지운다. 거꾸로 하면 중간에 끊겼을 때 사라진다
+  Promise.resolve(ctx().saveMetadata()).then(() => { if (old) { delete all.coins; delete all.food; ctx().saveSettingsDebounced(); } }).catch(e => console.error('[답변 대기 펫]', e));
 }
 /** 다시 받기, 넘기기, 지우고 다시 받기로는 늘지 않는다. */
 function count() {
@@ -157,7 +165,7 @@ Hook.colors = () => {
    열면 바꿔 끼운다. 그래서 답변이 와도 화면이 움직이지 않는다. 채팅 내용에는 아무것도 쓰지 않는다. */
 const chatBox = () => document.getElementById('chat');
 const row = Object.assign(document.createElement('div'), { className: 'waitingpet_row' });
-let active = null, target = null, held = null, wake = 0;
+let active = null, target = null, held = null, wake = 0, rowWidth = 0;
 function hold(mes) { release(); held = mes; mes.classList.add('waitingpet_hold'); }
 function release() { held?.classList.remove('waitingpet_hold'); held = null; }
 /** 접어 둔 답변을 편다. opened면 사용자가 연 것이라 이름과 글 첫머리가 보이는 자리로 간다. */
@@ -171,13 +179,13 @@ Hook.gone = () => { grows.disconnect(); denHost.remove(); row.remove(); if (stat
 const lastMes = () => [...chatBox().querySelectorAll(':scope > .mes')].at(-1);
 /** 답변할 캐릭터의 칸 모양을 만든다. 본뜰 답변이 없으면 방만 놓는다. */
 function buildRow() {
-  row.replaceChildren(); row.append(denHost);
+  row.replaceChildren(denHost); rowWidth = row.clientWidth;
   const { characters, characterId, name2, chat, timestampToMoment, getThumbnailUrl } = ctx(), who = characters[characterId], name = who?.name ?? name2;
   const all = [...chatBox().querySelectorAll(':scope > .mes[is_user="false"]:not([is_system="true"])')].filter(m => m.querySelector('.mes_text')?.offsetWidth > 80);
   const from = target ?? all.findLast(m => m.getAttribute('ch_name') === name) ?? all.at(-1); if (!from) return;
   try {
     const made = bubbleFrom(from, { name: target?.getAttribute('ch_name') ?? name, avatar: who && getThumbnailUrl('avatar', who.avatar), no: target ? chat.length - 1 : chat.length, time: timestampToMoment(Date.now()).format('LL LT') });
-    if (made) { row.append(made.root); made.text.append(denHost); }
+    if (made) { row.append(made.root); made.fit(); made.text.append(denHost); }
   } catch (e) { console.error('[답변 대기 펫]', e); }
 }
 function place() {
@@ -189,7 +197,11 @@ function place() {
 let stuck = false;
 const shown = () => state() === 'wait' || state() === 'ready';
 function atBottom() { const box = chatBox(); return box.scrollHeight - box.scrollTop - box.clientHeight < 160; }
-const grows = new ResizeObserver(() => { if (stuck && shown()) { const box = chatBox(); box.scrollTop = box.scrollHeight; } });
+const grows = new ResizeObserver(() => {
+  // 화면을 돌리거나 창 폭이 바뀌면 칸을 새 폭으로 다시 만든다
+  if (row.isConnected && row.contains(denHost) && Math.abs(row.clientWidth - rowWidth) > 1) buildRow();
+  if (stuck && shown()) { const box = chatBox(); box.scrollTop = box.scrollHeight; }
+});
 for (const type of ['touchstart', 'wheel']) document.addEventListener(type, () => { if (shown()) stuck = false; }, { passive: true });
 for (const type of ['touchend', 'wheel']) document.addEventListener(type, () => { if (shown()) setTimeout(() => { stuck = atBottom(); }, 500); }, { passive: true });
 const watcher = new MutationObserver((list) => {
@@ -210,7 +222,7 @@ function start(type) {
   if (state() === 'wait') return place();
   wake = setTimeout(() => {
     if (!active || !making()) return;
-    stuck = atBottom(); grows.disconnect(); grows.observe(row); buildRow(); place();
+    stuck = atBottom(); grows.disconnect(); grows.observe(row); place(); buildRow();
     begin(type === 'swipe' ? replies() : replies() + (target ? 0 : 1));
   }, DELAY);
 }
@@ -259,5 +271,5 @@ Hook.option = (key, value) => {
     if (petHere()) { bind(petHere(), bag()); count(); } if (active) came();
   });
   eventSource.on(on.GENERATION_ENDED, ended); eventSource.on(on.GENERATION_STOPPED, ended);
-  eventSource.on(on.CHAT_CHANGED, () => { stop(); close(); show(''); bind(petHere(), bag()); petWas = petNow(); });
+  eventSource.on(on.CHAT_CHANGED, () => { stop(); close(); show(''); fill(); bind(petHere(), bag()); petWas = petNow(); });
 }
