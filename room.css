@@ -261,3 +261,11 @@ canvas { image-rendering: pixelated; }
 @media (max-width: 350px) { .head [data-tab] { padding: 5px 4px; font-size: 13px; } .coins { padding: 3px 7px 3px 5px; font-size: 12.5px; } .head .x { width: 26px; } }
 .empty { padding: 26px 10px 30px; text-align: center; opacity: .6; }
 .coins[hidden] { display: none; }
+.who .top { display: flex; align-items: center; gap: 7px; }
+#flu { display: flex; align-items: center; gap: 2px; flex: none; font-size: 11.5px; font-weight: 600; color: #5f8fc4; }
+#flu[hidden] { display: none; }
+:host([data-theme="dark"]) #flu { color: #9cc4ee; }
+#flu i { width: 6px; height: 6px; border-radius: 1px; background: color-mix(in srgb, currentColor 25%, transparent); }
+#flu i:first-of-type { margin-left: 3px; }
+#flu i.on { background: currentColor; }
+.room { -webkit-touch-callout: none; }
