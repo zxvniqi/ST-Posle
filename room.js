@@ -1387,10 +1387,9 @@ $('#grab').onpointermove = e => {
 $('#grab').onpointerup = () => { if (!nudge) return; const { moved } = nudge; nudge = null; if (moved) Hook.flush(); else foldMini(!Hook.option('fold')); };
 $('#grab').onpointercancel = () => { nudge = null; };
 /* 방에서 추는 춤. 노래의 박에 맞춰 뛰고, 출 때마다 콩콩 뛰기, 좌우로 옮겨 뛰기, 빙글 돌기 가운데 하나를 고른다. */
-let danceAt = 0;
 const beats = () => beatNow() ?? time / tempo();
-/** 흥이 나면 그 자리에서 추기 시작한다. 여덟 박에서 열여섯 박까지 추고 한동안 쉰다. */
-const boogie = () => { danceAt = time + 18 + Math.random() * 14; doing('dance', tempo() * pick1([8, 12, 16]), { from: undefined, move: pick1(['hop', 'sway', 'twirl']) }); };
+/** 그 자리에서 여덟 박에서 열여섯 박까지 춘다 */
+const boogie = () => { doing('dance', tempo() * pick1([8, 12, 16]), { from: undefined, move: pick1(['hop', 'sway', 'twirl']) }); };
 function groove() {
   const b = beats(), n = Math.floor(b), fresh = n !== pet.beat; pet.beat = n; pet.from ??= pet.x;
   if (pet.move === 'sway') { pet.from = Math.max(22, Math.min(W - 22, pet.from)); const to = pet.from + Math.sin(b * Math.PI / 2) * 6; pet.x += (to - pet.x) * .35; pet.dir = Math.cos(b * Math.PI / 2) < 0 ? -1 : 1; }
@@ -1494,8 +1493,7 @@ function tick(dt) {
     const lull = lampSet === false && env().dark > .55;
     if (pet.rest > (lull ? 5 : 34)) lull || P.flu || Math.random() < .65 ? visit(BED, () => go('sleep', { bed: true })) : go('sleep');
     else if (P.flu && pet.t > .8 && Math.random() < dt * .22) go('sneeze');
-    else if (!P.flu && !lull && pet.t > .6 && time > danceAt && playing()) boogie();
-    else if (pet.t > pet.next && Math.random() < .24) { const k = pick1(['window', 'window', ...(hasShelf() ? ['book'] : []), ...(hasHang() ? ['hang'] : []), ...(['rain', 'snow', 'storm'].includes(env().w?.kind) ? ['window', 'window'] : []), ...(P.flu ? [] : ['rug', ...(playing() && using().music ? ['music', 'music'] : []), ...(using().prop.length ? ['prop'] : [])])]); k === wish ? go('walk', { to: edge(W * .4) }) : USE[k](true); }
+    else if (pet.t > pet.next && Math.random() < .24) { const k = pick1(['window', 'window', ...(hasShelf() ? ['book'] : []), ...(hasHang() ? ['hang'] : []), ...(['rain', 'snow', 'storm'].includes(env().w?.kind) ? ['window', 'window'] : []), ...(P.flu ? [] : ['rug', ...(playing() && using().music ? ['music', 'music'] : []), ...(using().prop.length ? ['prop'] : [])])]); k === wish ? go('walk', { to: edge(W * .4) }) : k === 'music' && Math.random() < .5 ? boogie() : USE[k](true); }
     else if (pet.t > pet.next) go('walk', { to: edge(W * (.25 + Math.random() * .55)) });
   } else if (st === 'sleep') {
     if (Math.floor(time / 1.3) !== Math.floor((time - dt) / 1.3)) bits.push({ k: 'z', x: pet.x + 9, y: petTop() - pet.y + 3, t: 0, life: 1.8 });
@@ -1839,7 +1837,7 @@ export function begin(no) {
   for (const id of ['#paper', '#record', '#naming']) $(id).hidden = true;
   $('#say').classList.remove('on'); tray(false); theme(); mode = 'wait';
   $('#den').classList.remove('gone'); size();
-  pet.x = W / 2; pet.y = 0; go('idle', { next: 1.5, rest: 0 }); danceAt = time + 3 + Math.random() * 5;
+  pet.x = W / 2; pet.y = 0; go('idle', { next: 1.5, rest: 0 });
   if (full() && !S.stage) startHatch();
   else if (full()) { S.grown = 0; if (S.stage < 2) { S.stage++; later(() => { puff(5); say(`${nameOf(S.id)}, 다 자랐어요`); }, 600); } else P.owed = true; }
   if (S.stage && P.left <= 0 && !P.crave && me().stamps.length < 6) askSnack();
