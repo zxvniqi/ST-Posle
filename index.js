@@ -14,6 +14,8 @@ const START = { enabled: true, ask: true, birthday: '', own: [], use: { wall: ''
   order: [], last: '', keep: false, miniAt: [],
   // 재생기 접기, 재생바 배경 이미지
   fold: false, cover: '',
+  // 직접 만든 플레이리스트 [{ id, name, ids }]와 지금 고른 것, 화면 색
+  lists: [], list: '', tone: '',
   // 미니게임 최고 기록(쉬움, 보통, 어려움)과 효과음 끄기
   games: {} };
 /** 모든 채팅이 같이 쓰는 것: 설정, 가구, 도감, 편지함. 코인과 간식은 채팅마다 따로 있다. */
