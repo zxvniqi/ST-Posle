@@ -2,7 +2,7 @@
 // 편하게 시작해 가운데가 조금 밝고 끝은 차분하도록, 빠르기와 조성이 비슷한 곡끼리 이어 둔 순서다.
 const presets = [
   { id: 'wp-original', name: '오리지널', ids: ["sunday", "cocoa", "soda", "stroll", "slow", "dot", "rain", "star"] },
-  { id: 'wp-lofi', name: '로파이', ids: ["coffee", "reminders", "lofi", "ease", "tranquil", "france", "shimmer", "waiting", "again", "calm", "bubbles", "ocean", "downtime", "still"] },
+  { id: 'wp-lofi', name: '로파이', ids: ["coffee", "reminders", "ease", "tranquil", "france", "shimmer", "waiting", "again", "calm", "bubbles", "ocean", "downtime", "still"] },
   { id: 'wp-piano', name: '피아노', ids: ["bicycle", "bach14", "drift", "winter", "letter", "autumn", "piano1", "secret", "annabelle", "breeze", "guessing"] },
   { id: 'wp-classical', name: '클래식', ids: ["bach01", "bach14", "noct92", "waltz691", "waltz692", "bach08", "waltz642", "bach20", "waltzam", "raindrop", "bach32"] },
   { id: 'wp-jazz', name: '기타 재즈', ids: ["jazz1", "happy", "busted", "just", "broke", "come", "jazz3", "cool", "jazz", "once", "jazz4"] },
@@ -19,15 +19,17 @@ const first = {
 };
 export function installPlaylists(settings) {
   const had = settings.audioLibrary || 0;
-  if (had >= 2) return;
-  for (const list of presets) {
+  if (had >= 3) return;
+  if (had < 2) for (const list of presets) {
     const mine = settings.lists.find(l => l.id === list.id);
     if (!mine) { if (!had) settings.lists.push({ ...list, ids: [...list.ids] }); continue; }
     // 그대로 둔 목록은 새 순서로 바꾸고, 직접 고친 목록은 고친 대로 두고 새 곡만 뒤에 붙인다
     const untouched = mine.ids.join() === first[list.id].join();
     mine.ids = untouched ? [...list.ids] : [...mine.ids, ...list.ids.filter(id => !first[list.id].includes(id) && !mine.ids.includes(id))];
   }
-  settings.audioLibrary = 2;
+  // 뺀 곡(Sleep)은 직접 만든 목록에서도 지운다
+  for (const list of settings.lists) list.ids = list.ids.filter(id => id !== 'lofi');
+  settings.audioLibrary = 3;
 }
 
 export const recordings = {
@@ -35,7 +37,6 @@ export const recordings = {
   soda: { name: "딸기 크림 소다", file: 'music/soda.mp3', time: 152, pulse: 95.982, at: 0.116 },
   coffee: { name: "Morning Coffee", file: 'music/coffee.mp3', time: 192, pulse: 85.001, at: 0.009 },
   reminders: { name: "Reminders", file: 'music/reminders.mp3', time: 144, pulse: 83.001, at: 0.009 },
-  lofi: { name: "Sleep", file: 'music/lofi.mp3', time: 198, pulse: 120.01, at: 0.047 },
   ease: { name: "Ease into Night", file: 'music/ease.mp3', time: 152, pulse: 79.001, at: 0.023 },
   tranquil: { name: "Tranquil Mindscape", file: 'music/tranquil.mp3', time: 153, pulse: 71.021, at: 0.04 },
   france: { name: "One Night In France", file: 'music/france.mp3', time: 195, pulse: 84.982, at: 0.009 },
