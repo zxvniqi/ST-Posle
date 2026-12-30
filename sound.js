@@ -106,14 +106,14 @@ export function outdoors(ac, out) {
       const w = now = AIR[kind] ?? {}, t = ac.currentTime, to = (p, v) => p.setTargetAtTime(v, t, .8); fire = hearth; next.gust = Math.min(next.gust, t + 1); next.chime = Math.min(next.chime, t + .8);
       to(rainLow.g.gain, (w.rain ?? 0) * .55); to(rainHigh.g.gain, (w.rain ?? 0) * .5); to(cicada.g.gain, w.cicada ?? 0); to(buzz.gain, (w.cicada ?? 0) * .8);
     },
-    /** 앞으로 ahead초 안에 날 작은 소리들을 정해 둔다 */
-    tick(ahead = .6) {
+    /** 앞으로 ahead초 안에 날 작은 소리들을 정해 둔다. 음악이 나올 때(tune)는 음이 있는 풍경 소리가 노래와 겹쳐 들리므로 쉰다. */
+    tick(ahead = .6, tune = false) {
       const t = ac.currentTime, end = t + ahead; for (const k in next) next[k] = Math.max(next[k], t);
       while (now.drops && next.drop < end) { const f = 900 + Math.random() * 1900; chirp(next.drop, f, f * 1.25, .03 + Math.random() * .03, .008 + Math.random() * .02); next.drop += -Math.log(1 - Math.random()) / now.drops; }
       while (now.birds && next.bird < end) { let q = next.bird + .1; const f = 2300 + Math.random() * 1300, n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++, q += .11 + Math.random() * .05) chirp(q, f * (i % 2 ? 1.12 : 1), f * (i % 2 ? .92 : 1.25), .08, .1); next.bird = q + 2.2 + Math.random() * 5; }
       while (now.cricket && next.cricket < end) { for (let i = 0; i < 3; i++) chirp(next.cricket + i * .055, 4100, 4050, .04, .055); next.cricket += .62 + Math.random() * .25 + (Math.random() < .12 ? 1.5 : 0); }
       while (now.gust && next.gust < end) { const d = gust(next.gust, now.gust * (.6 + Math.random() * .4)); next.gust += d + now.calm * (.5 + Math.random()); }
-      while (now.chime && next.chime < end) { let q = next.chime; for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++, q += .16 + Math.random() * .4) ding(q, [1047, 1175, 1319, 1568, 1760][Math.floor(Math.random() * 5)], .035 + Math.random() * .03); next.chime = q + 5 + Math.random() * 8; }
+      while (now.chime && !tune && next.chime < end) { let q = next.chime; for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++, q += .16 + Math.random() * .4) ding(q, [1047, 1175, 1319, 1568, 1760][Math.floor(Math.random() * 5)], .035 + Math.random() * .03); next.chime = q + 5 + Math.random() * 8; }
       while (now.drip && next.drip < end) { const f = 700 + Math.random() * 500; chirp(next.drip, f, f * 1.7, .07, .07); next.drip += 1.6 + Math.random() * 3.2; }
       while (fire && next.spark < end) { chirp(next.spark, 1300 + Math.random() * 1500, 500, .012, .03 + Math.random() * .05); next.spark += -Math.log(1 - Math.random()) / 5; }
     },
@@ -167,7 +167,7 @@ function beat() {
     while (due < now + .7) { strike(I, song, step, due, len, want.box); if (['turntable', 'gramophone'].includes(want.box)) for (let i = 0; i < 3; i++) Math.random() < .5 && I.crackle(due + Math.random() * len); due += len; if (++step >= lengthOf(song)) { step = startOf(song); if (want.list.length > 1) { pick(1); break; } } }
   }
   if (playing && (cur.path ? file && !file.paused : ac.state === 'running')) played += dt;
-  if (want.air) sky.tick();
+  if (want.air) sky.tick(.6, !!playing);
   if (want.tune || want.air) sleepy = 0; else if ((sleepy += dt) > 1.6) { clearInterval(clock); clock = 0; file?.pause(); ac.suspend().catch(() => {}); }
 }
 /** 지금 나야 할 소리를 알려 준다. 달라진 것만 바꾸고 부드럽게 이어 준다. */
