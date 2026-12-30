@@ -33,11 +33,13 @@ function bag() {
   return mine;
 }
 /** 이 채팅의 펫. chatMetadata는 채팅을 바꾸면 새 객체가 되므로 늘 다시 읽는다. */
-function petHere() {
-  const meta = ctx().chatMetadata, pet = meta?.[KEY]; if (!pet) return;
-  // 분기나 체크포인트를 만들면 펫까지 복사된다. 복사된 채팅에는 새 알이 온다
-  const copied = meta.main_chat && (pet.home && meta.integrity ? pet.home !== meta.integrity : pet.from !== meta.main_chat);
-  return copied ? undefined : pet;
+function petHere() { return ctx().chatMetadata?.[KEY]; }
+/** 분기나 체크포인트를 만들면 펫도 그대로 복사되어 따라온다. 그 뒤로는 채팅마다 따로 자란다. */
+function follow() {
+  const meta = ctx().chatMetadata, pet = petHere(); if (!pet || !meta.main_chat) return;
+  if (pet.home && meta.integrity ? pet.home === meta.integrity : pet.from === meta.main_chat) return;
+  // 앞쪽에서 분기하면 답변 수가 줄어든다. 그 자리부터 다시 세어야 바로 이어서 자란다
+  Object.assign(pet, { home: meta.integrity ?? '', from: meta.main_chat, seen: Math.min(pet.seen, replies()) });
 }
 const chatId = () => ctx().chatId;
 const generating = () => document.body.dataset.generating === 'true';
@@ -350,5 +352,5 @@ Hook.dropSong = async id => {
     if (petHere()) { bind(petHere(), bag()); count(); } if (active) came();
   });
   eventSource.on(on.GENERATION_ENDED, ended); eventSource.on(on.GENERATION_STOPPED, halt);
-  eventSource.on(on.CHAT_CHANGED, () => { stop(); close(); show(''); fill(); bind(petHere(), bag()); petWas = petNow(); });
+  eventSource.on(on.CHAT_CHANGED, () => { stop(); close(); show(''); follow(); fill(); bind(petHere(), bag()); petWas = petNow(); });
 }
