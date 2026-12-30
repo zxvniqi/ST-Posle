@@ -9,7 +9,9 @@ const ctx = () => SillyTavern.getContext();
 /* ---------- 저장 ---------- */
 const START = { enabled: true, ask: true, birthday: '', own: [], use: { wall: '', floor: '', curtain: '', rug: '', hang: '', top: '', lamp: '', bed: '', music: '', prop: [] }, dex: {}, box: [],
   // 창밖 날씨와 소리. off는 틀지 않을 곡, songs는 직접 넣은 곡
-  weather: false, place: '', bgm: false, bgmVol: .5, amb: false, ambVol: .5, off: [], songs: [] };
+  weather: false, place: '', bgm: false, bgmVol: .5, amb: false, ambVol: .5, off: [], songs: [],
+  // 미니게임 최고 기록(쉬움, 보통, 어려움)과 효과음 끄기
+  games: {} };
 /** 모든 채팅이 같이 쓰는 것: 설정, 가구, 도감, 편지함. 코인과 간식은 채팅마다 따로 있다. */
 function bag() {
   const all = ctx().extensionSettings, mine = (all[KEY] ??= structuredClone(START));
