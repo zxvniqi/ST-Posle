@@ -12,6 +12,8 @@ const START = { enabled: true, ask: true, birthday: '', own: [], use: { wall: ''
   weather: false, place: '', bgm: false, bgmVol: .5, amb: false, ambVol: .5, off: [], songs: [],
   // 플레이리스트 순서, 마지막으로 들은 곡, 방이 닫혀도 계속 듣기, 재생기 자리(화면 폭과 높이의 비율)
   order: [], last: '', keep: false, miniAt: [],
+  // 재생기 접기, 재생바 배경 이미지
+  fold: false, cover: '',
   // 미니게임 최고 기록(쉬움, 보통, 어려움)과 효과음 끄기
   games: {} };
 /** 모든 채팅이 같이 쓰는 것: 설정, 가구, 도감, 편지함. 코인과 간식은 채팅마다 따로 있다. */
@@ -19,6 +21,9 @@ function bag() {
   const all = ctx().extensionSettings, mine = (all[KEY] ??= structuredClone(START));
   for (const k in START) mine[k] ??= structuredClone(START[k]);
   for (const n in START.use) mine.use[n] ??= structuredClone(START.use[n]);
+  // 없어진 곰 스피커는 가방 턴테이블로 바꿔 준다
+  if (mine.use.music === 'bear') mine.use.music = 'suitcase';
+  if (mine.own.includes('music/bear')) mine.own = [...new Set(mine.own.map(k => (k === 'music/bear' ? 'music/suitcase' : k)))];
   return mine;
 }
 /** 이 채팅의 펫. chatMetadata는 채팅을 바꾸면 새 객체가 되므로 늘 다시 읽는다. */
@@ -276,6 +281,19 @@ Hook.addSongs = async files => {
     try { const r = await post('/api/files/upload', { name: `waitingpet_${id}.${kind}`, data: await base64(file) }); if (!r.ok) throw new Error(r.status); const { path } = await r.json(); bag().songs.push({ id, name: name.trim().slice(0, 60) || '내 음악', path }); Hook.flush(); }
     catch (e) { console.error('[답변 대기 펫] 음악 올리기', e); toastr.error('파일을 올리지 못했습니다.', file.name); }
   }
+};
+/** 재생바 배경. 크기를 줄여 올리고 앞에 쓰던 이미지는 지운다. null이면 없앤다. */
+Hook.setCover = async file => {
+  let path = '';
+  if (file) {
+    try {
+      const img = await createImageBitmap(file), k = Math.min(1, 900 / Math.max(img.width, img.height)), s = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(img.width * k)), height: Math.max(1, Math.round(img.height * k)) }), q = s.getContext('2d');
+      q.fillStyle = '#fff'; q.fillRect(0, 0, s.width, s.height); q.drawImage(img, 0, 0, s.width, s.height); img.close();
+      const r = await post('/api/files/upload', { name: `waitingpet_bg_${Date.now().toString(36)}.jpg`, data: s.toDataURL('image/jpeg', .88).split(',')[1] }); if (!r.ok) throw new Error(r.status); ({ path } = await r.json());
+    } catch (e) { console.error('[답변 대기 펫] 배경 이미지', e); toastr.error('이미지를 넣지 못했습니다.', file.name); return; }
+  }
+  const old = bag().cover; bag().cover = path; Hook.flush();
+  if (old) try { await post('/api/files/delete', { path: old }); } catch { /* 이미 없는 파일 */ }
 };
 Hook.dropSong = async id => {
   const songs = bag().songs, song = songs.find(s => s.id === id); if (!song) return; songs.splice(songs.indexOf(song), 1); Hook.flush();

@@ -1,30 +1,30 @@
-/* 배경음악과 날씨 소리. 기본 곡과 날씨 소리는 파일 없이 여기서 바로 연주한다.
-   직접 넣은 곡은 <audio>로 튼다. 언제 소리를 낼지는 room.js의 hear()가 정한다. */
+/* 배경음악과 날씨 소리. 기본 곡은 music 폴더의 파일, 직접 넣은 곡은 올린 파일을 <audio>로 튼다.
+   기본 곡 파일을 열 수 없으면 아래 악보로 대신 연주한다. 날씨 소리는 파일 없이 바로 만든다. 언제 소리를 낼지는 room.js의 hear()가 정한다. */
 
 /* ---------- 곡 ----------
-   악보 한 칸이 8분음표. '-'는 이어서 소리 내기, '.'은 쉬기. A와 B를 여덟 마디씩 적는다. */
+   time은 파일 길이(초), pulse는 파일의 빠르기. 나머지는 악보: 한 칸이 8분음표. '-'는 이어서 소리 내기, '.'은 쉬기. A와 B를 여덟 마디씩 적는다. */
 export const SONGS = {
-  slow: { name: '느린 오후', gain: 1, bpm: 76, swing: .16, lead: 'ep', beat: 'lofi',
+  slow: { name: '햇살 한 모금', file: 'music/slow.mp3', time: 96, pulse: 80, gain: 1, bpm: 76, swing: .16, lead: 'ep', beat: 'lofi',
     chords: ['Fmaj7 Em7 Dm7 Cmaj7 Fmaj7 Em7 Dm7 G7', 'Am7 Em7 Fmaj7 Cmaj7 Am7 Em7 Fmaj7 G7'],
     tune: ['A4 - C5 - E5 - - C5|D5 - B4 - G4 - - .|A4 - C5 - F5 - E5 -|E5 - - - . . G4 -|A4 - C5 - E5 - G5 -|G5 - E5 - D5 - B4 -|C5 - A4 - F4 - A4 -|B4 - - - D5 - . .',
       'E5 - - D5 C5 - A4 -|B4 - - - G4 - B4 -|C5 - - A4 C5 - E5 -|G4 - - - - - . .|E5 - - G5 A5 - G5 -|E5 - D5 - B4 - - -|A4 - C5 - E5 - D5 -|B4 - D5 - F5 - - .'] },
-  stroll: { name: '살금살금 산책', gain: 1.9, bpm: 106, swing: .1, lead: 'pluck', beat: 'bounce',
+  stroll: { name: '꼬리 따라 골목길', file: 'music/stroll.mp3', time: 96, pulse: 100, gain: 1.9, bpm: 106, swing: .1, lead: 'pluck', beat: 'bounce',
     chords: ['G Em7 C D7 G Em7 D7 G', 'C G Am Em7 C G Am D7'],
     tune: ['G4 . B4 . D5 . B4 .|E5 - D5 . B4 - . .|C5 . E5 . G5 . E5 .|F#5 - D5 . A4 - . .|G4 . B4 . D5 . G5 .|E5 . D5 . B4 . G4 .|A4 . C5 . F#5 . D5 .|G5 - - . G4 . . .',
       'E5 - G5 . E5 . C5 .|D5 - B4 . G4 - . .|C5 - E5 . A5 . E5 .|G5 - E5 . B4 - . .|E5 . C5 . G4 . C5 .|B4 . D5 . G5 - . .|A4 . C5 . E5 . C5 .|D5 . F#5 . A5 . . .'] },
-  star: { name: '별빛 아래', gain: 1, bpm: 80, swing: 0, lead: 'bell', beat: 'waltz', steps: 6,
+  star: { name: '달빛 이불', file: 'music/star.mp3', time: 96, pulse: 60, gain: 1, bpm: 80, swing: 0, lead: 'bell', beat: 'waltz', steps: 6,
     chords: ['Dmaj7 Bm7 Gmaj7 A Dmaj7 F#m7 Gmaj7 A', 'Gmaj7 A F#m7 Bm7 Gmaj7 A Dmaj7 Dmaj7'],
     tune: ['A4 - D5 - F#5 -|F#5 - - - D5 -|B4 - D5 - G5 -|E5 - - - - -|A5 - F#5 - D5 -|C#5 - - - A4 -|B4 - D5 - F#5 -|E5 - C#5 - - -',
       'G5 - - - F#5 -|E5 - - - C#5 -|A5 - - - F#5 -|D5 - - - - -|B4 - D5 - G5 -|E5 - C#5 - E5 -|D5 - - - A4 -|D5 - - - . .'] },
-  rain: { name: '비 오는 창가', gain: 1, bpm: 70, swing: .14, lead: 'ep', beat: 'lofi',
+  rain: { name: '유리창에 번진 밤', file: 'music/rain.mp3', time: 96, pulse: 75, gain: 1, bpm: 70, swing: .14, lead: 'ep', beat: 'lofi',
     chords: ['Am7 Fmaj7 Cmaj7 G Am7 Fmaj7 Dm7 E7', 'Fmaj7 G Em7 Am7 Dm7 G7 Cmaj7 E7'],
     tune: ['E5 - - - C5 - B4 -|A4 - - - C5 - - -|G4 - - - E5 - D5 -|D5 - B4 - - - . .|C5 - - - E5 - A5 -|A5 - G5 - E5 - C5 -|D5 - - - F5 - A4 -|B4 - - - G#4 - - -',
       'C5 - E5 - A5 - G5 -|D5 - - - B4 - D5 -|E5 - - - G4 - B4 -|C5 - - - A4 - - -|F5 - E5 - D5 - A4 -|B4 - D5 - F5 - D5 -|E5 - - - C5 - G4 -|G#4 - B4 - E5 - - -'] },
-  dot: { name: '도트 모험', gain: 2.8, bpm: 120, swing: 0, lead: 'chip', beat: 'chip',
+  dot: { name: '구름 우체국', file: 'music/dot.mp3', time: 72, pulse: 106.7, gain: 2.8, bpm: 120, swing: 0, lead: 'chip', beat: 'chip',
     chords: ['C Am F G C Am F G', 'F G Em Am F G C C'],
     tune: ['C5 C5 . E5 G5 . E5 .|A5 . G5 E5 C5 . . .|F5 F5 . A5 C6 . A5 .|G5 . F5 . D5 . B4 .|C5 C5 . E5 G5 . C6 .|A5 . C6 A5 E5 . . .|F5 . A5 . G5 . F5 .|D5 . G5 . G5 . . .',
       'A5 - F5 . C5 . F5 .|G5 - D5 . B4 . D5 .|E5 . G5 . B5 . G5 .|A5 - - . E5 . . .|F5 . A5 . C6 . A5 .|B5 . G5 . D5 . G5 .|C6 - G5 . E5 . G5 .|C5 - - - . . . .'] },
-  cocoa: { name: '따뜻한 코코아', gain: 1.7, bpm: 94, swing: 0, lead: 'pluck', beat: 'bossa',
+  cocoa: { name: '비스킷 두 조각', file: 'music/cocoa.mp3', time: 96, pulse: 80, gain: 1.7, bpm: 94, swing: 0, lead: 'pluck', beat: 'bossa',
     chords: ['Fmaj7 Dm7 Gm7 C7 Fmaj7 Dm7 Gm7 C7', 'Bbmaj7 C7 Am7 Dm7 Gm7 C7 Fmaj7 Fmaj7'],
     tune: ['A4 - C5 - - E5 - C5|D5 - - A4 - - F4 -|G4 - Bb4 - - D5 - F5|E5 - - C5 - - . .|A5 - G5 - - E5 - C5|D5 - F5 - - A5 - .|G5 - F5 - - D5 - Bb4|C5 - - - - E5 . .',
       'D5 - - F5 - - A5 -|G5 - - E5 - - C5 -|E5 - - C5 - - A4 -|F5 - - D5 - - . .|Bb4 - D5 - - F5 - G5|E5 - - Bb4 - - C5 -|A4 - - C5 - - F5 -|E5 - - - . . . .'] },
@@ -146,19 +146,22 @@ function pick(dir = 0) {
   const from = i < 0 ? list.findIndex(s => s.id === want.last) : i, go = dir || (list[from] ? 1 : 0);
   start(list[((Math.max(from, 0) + go) % list.length + list.length) % list.length]);
 }
+/** 파일을 열지 못해 악보로 연주할 기본 곡 */
+const silent = new Set();
+const withFile = s => (SONGS[s.id] && !silent.has(s.id) ? { ...s, path: new URL(`./${SONGS[s.id].file}`, import.meta.url).href } : s);
 function start(song) {
-  cur = song; played = 0; step = cur.path ? 0 : startOf(SONGS[cur.id]); due = 0; load(); Listen.change(cur);
+  cur = withFile(song); played = 0; step = cur.path ? 0 : startOf(SONGS[cur.id]); due = 0; load(); Listen.change(cur);
 }
 function load() {
   if (file) { file.pause(); file.removeAttribute('src'); file.load(); file = null; } if (!cur?.path) return;
   const mine = file = new Audio(cur.path); mine.loop = want.list.length < 2; mine.volume = 0; fade = 0; mine.onended = () => mine === file && pick(1);
   // 파일이 없거나 못 여는 곡은 건너뛴다. 남은 곡이 모두 그러면 멈춘다
-  mine.onerror = () => { if (mine !== file) return; Listen.broken?.(cur); if (++gapless < want.list.length) pick(1); }; mine.onplaying = () => { gapless = 0; };
+  mine.onerror = () => { if (mine !== file) return; if (SONGS[cur.id]) { silent.add(cur.id); start({ id: cur.id, name: cur.name }); return; } Listen.broken?.(cur); if (++gapless < want.list.length) pick(1); }; mine.onplaying = () => { gapless = 0; };
 }
 function beat() {
   if (!ac) return; const now = ac.currentTime, playing = want.tune && cur, dt = .15;
   tuneOut.gain.setTargetAtTime(playing && !cur.path ? curve(want.vol) * 2.6 * SONGS[cur.id].gain : 0, now, .25); airOut.gain.setTargetAtTime(want.air ? curve(want.airVol) * 2.4 : 0, now, .35);
-  if (file) { fade = Math.max(0, Math.min(1, fade + (playing ? dt : -dt) / .7)); file.volume = Math.min(1, curve(want.vol) * fade); if (playing && file.paused && !file.error && !file.ended) file.play().catch(() => {}); if (!playing && !fade && !file.paused) file.pause(); }
+  if (file) { fade = Math.max(0, Math.min(1, fade + (playing ? dt : -dt) / .7)); file.volume = Math.min(1, (SONGS[cur?.id] ? want.vol ** 1.2 : curve(want.vol)) * fade); if (playing && file.paused && !file.error && !file.ended) file.play().catch(() => {}); if (!playing && !fade && !file.paused) file.pause(); }
   if (playing && !cur.path && ac.state === 'running') {
     const song = SONGS[cur.id], len = stepOf(song); if (due < now) due = now + .08;
     while (due < now + .7) { strike(I, song, step, due, len, want.box); if (['turntable', 'gramophone'].includes(want.box)) for (let i = 0; i < 3; i++) Math.random() < .5 && I.crackle(due + Math.random() * len); due += len; if (++step >= lengthOf(song)) { step = startOf(song); if (want.list.length > 1) { pick(1); break; } } }
@@ -173,7 +176,7 @@ export function sound(next) {
   if ((want.tune || want.air) && !wake()) return;
   if (want.tune && !want.list.some(s => s.id === cur?.id)) { gapless = 0; pick(); }
   if (file) file.loop = want.list.length < 2;
-  if (!was.tune && want.tune) { due = 0; const per = SONGS[cur?.id]?.steps ?? 8; step -= step % per; }
+  if (!was.tune && want.tune && !cur?.path) { due = 0; const per = SONGS[cur?.id]?.steps ?? 8; step -= step % per; }
   if (want.air && (was.air !== want.air || was.fire !== want.fire || !clock)) sky.set(want.air, want.fire);
   clock ||= setInterval(beat, 150);
 }
@@ -184,7 +187,7 @@ export const jump = id => { const song = want.list.find(s => s.id === id); if (s
 export const onward = () => { if (!want.tune && cur && played > 15) pick(1); };
 /** 지금 곡의 [흐른 시간, 전체 시간] 초 */
 export function progress() {
-  if (!cur) return [0, 0]; if (cur.path) return [file?.currentTime || 0, Number.isFinite(file?.duration) ? file.duration : 0];
+  if (!cur) return [0, 0]; if (cur.path) return [file?.currentTime || 0, Number.isFinite(file?.duration) ? file.duration : SONGS[cur.id]?.time ?? 0];
   const s = SONGS[cur.id], from = startOf(s), len = stepOf(s); return [Math.max(0, step - from) * len, (lengthOf(s) - from) * len];
 }
 /** 곡의 원하는 데로 옮긴다. at은 0에서 1 */
@@ -193,7 +196,7 @@ export function seek(at) {
   const s = SONGS[cur.id], from = startOf(s), per = s.steps ?? 8, bars = (lengthOf(s) - from) / per; step = from + Math.min(bars - 1, Math.floor(at * bars)) * per; due = 0;
 }
 /** 한 박의 길이(초). 직접 넣은 곡은 빠르기를 몰라 보통 빠르기로 본다 */
-export const tempo = () => (cur && !cur.path ? 60 / SONGS[cur.id].bpm : .56);
+export const tempo = () => { const s = SONGS[cur?.id]; return s ? 60 / (cur.path ? s.pulse : s.bpm) : .56; };
 export const playing = () => (want.tune ? cur : null);
 export const thunder = () => { if (want.air && ac?.state === 'running') sky.thunder(); };
 export const peek = () => ({ ctx: ac?.state, want, cur, step, clock: !!clock, file: file && [file.paused, file.currentTime, file.volume, file.error?.code], tune: tuneOut?.gain.value, air: airOut?.gain.value });

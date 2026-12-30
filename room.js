@@ -2,13 +2,13 @@
    실리태번과 만나는 일(저장, 답변 감지, 편지 고르기)은 index.js가 Hook으로 넘겨준다.
    화면은 섀도 DOM 안에 있어서 테마 CSS와 서로 영향을 주지 않는다. */
 import { CITIES, SKY, weather, refresh } from './weather.js';
-import { SONGS, Listen, sound, skip, jump, seek, onward, progress, tempo, playing, thunder, lengthOf, startOf, stepOf } from './sound.js';
+import { SONGS, Listen, sound, skip, jump, seek, onward, progress, tempo, playing, thunder } from './sound.js';
 const css = await (await fetch(new URL('./room.css', import.meta.url))).text();
 const DEN = `<div class="den gone" id="den"><div>
   <canvas class="room" id="room" aria-label="펫의 방"></canvas>
   <div class="say" id="say" role="status"></div>
   <div id="naming" hidden><input id="call" maxlength="10" autocomplete="off" placeholder="이름을 지어 주세요" aria-label="펫 이름"><button id="ok">완료</button></div>
-  <button id="peek" hidden>답변 보기</button>
+  <button id="peek" hidden><span id="mark"></span>답변 보기</button>
   <div class="shelf" id="shelf">
     <button class="who" id="who" title="도감과 가게 열기"><span class="top"><span id="name"></span><span id="flu" hidden></span></span><div class="pips" id="pips"></div></button>
     <div class="acts">
@@ -28,8 +28,8 @@ const WIN = `<div class="veil" id="veil" hidden></div>
 </section>`;
 /** 방이 닫힌 뒤에도 음악을 들을 때 화면에 뜨는 재생기 */
 const MINI = `<div class="mini" id="mini" role="group" aria-label="음악 재생" hidden>
-  <canvas id="dancer" width="64" height="44" aria-label="춤추는 펫"></canvas>
-  <div class="deck"><div class="song"><button id="title" title="플레이리스트"></button><button id="off" title="음악 끄기" aria-label="음악 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <canvas id="dancer" width="64" height="44"></canvas><div id="grab" role="button" aria-label="춤추는 펫"></div>
+  <div class="deck"><div class="song"><button id="title" title="플레이리스트"></button><button id="fold" title="접기" aria-label="접기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></button><button id="off" title="음악 끄기" aria-label="음악 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
   <input id="seek" type="range" min="0" max="1000" value="0" aria-label="재생 위치"><div class="keys" id="keys"></div></div>
 </div>`;
 function shell(className, html) {
@@ -45,7 +45,7 @@ const $ = q => denHost.shadowRoot.querySelector(q) ?? winHost.shadowRoot.querySe
 
 /* ---------- 상태 ---------- */
 /** index.js가 채워 넣는다. */
-export const Hook = { flush() {}, letter: () => null, record: () => ({}), visit() {}, release() {}, gone() {}, chatOpen: () => false, colors: () => ({}), ask: () => true, option: () => true, addSongs: async () => {}, dropSong: async () => {} };
+export const Hook = { flush() {}, letter: () => null, record: () => ({}), visit() {}, release() {}, gone() {}, chatOpen: () => false, colors: () => ({}), ask: () => true, option: () => true, addSongs: async () => {}, dropSong: async () => {}, setCover: async () => {} };
 /** 아직 펫이 없는 채팅에서 쓰는 빈 자리 */
 const NOBODY = () => ({ id: '고양이/cheese', stage: 0, grown: 0, secret: true, crack: 0, name: '', wear: ['', '', '', '', ''], crave: '', coins: 0, food: {}, flu: 0, water: 0 });
 /** 새 채팅에서 가지고 시작하는 코인과 간식 */
@@ -452,25 +452,31 @@ const PLAYERS = {
   cassette: ['카세트', 30, '#6f86a8', (r, e, p, f) => { r(5, 23, 17, 5, '#f4e2c8'); r(5, 25, 17, 1, '#e0c6a2'); p(13, 24, '#c99a6c'); p(13, 27, '#c99a6c'); r(6, 7, 15, 1, '#8ea6c8'); r(6, 8, 1, 3, '#8ea6c8'); r(20, 8, 1, 3, '#8ea6c8'); r(2, 11, 23, 12, '#a9c8ea'); r(2, 11, 23, 1, '#cfe3f7'); for (const x of [6, 21]) { e(x, 17, 3, 3, '#5f7294'); e(x, 17, f % 2 ? 2 : 1, f % 2 ? 2 : 1, '#dfeaf8'); } r(10, 15, 8, 6, '#fff4e0'); r(11, 16, 6, 3, '#ffb6c4'); p(12 + f % 2, 17, '#fff'); p(15 + f % 2, 17, '#fff'); for (const [i, col] of ['#ff9fae', '#ffe08a', '#a8dcb8', '#fff'].entries()) r(10 + i * 2, 13, 1, 1, col); }],
   turntable: ['턴테이블', 45, '#8f6a58', (r, e, p, f) => { r(3, 15, 22, 11, '#e2b88c'); r(3, 15, 22, 1, '#f5d8b3'); r(4, 26, 2, 2, '#b98a62'); r(22, 26, 2, 2, '#b98a62'); r(5, 18, 18, 7, '#a87c5c'); for (const [i, col] of ['#f7a8b4', '#ffe3a0', '#a9cdea', '#fff3e2', '#b5dcb4', '#d3bfec', '#f7a8b4', '#fff3e2'].entries()) r(6 + i * 2, 19 + i % 2, 1, 6 - i % 2, col); r(4, 12, 20, 3, '#fff4e4'); e(11, 11, 7, 2, '#6a5f78'); e(11, 11, 4, 1, '#857a94'); e(11, 11, 2, .6, '#ff9cab'); p([5, 9, 17, 13][f], [11, 9, 11, 13][f], '#c9c0d6'); r(21, 8, 1, 4, '#b9aebf'); p(20, 9, '#b9aebf'); p(19, 10, '#b9aebf'); p(18, 10, '#ef8fa3'); }],
   gramophone: ['축음기', 55, '#a87a4a', (r, e, p, f) => { r(6, 20, 15, 7, '#cf9a6c'); r(6, 20, 15, 1, '#eac196'); r(5, 27, 17, 1, '#b27e54'); r(9, 23, 9, 2, '#e2b083'); e(12, 19, 6, 1, '#6a5f78'); p([7, 11, 17, 13][f], 19, '#c9c0d6'); r(22, 21, 2, 1, '#b9aebf'); p(24, [20, 21, 22, 21][f], '#ef8fa3'); r(18, 13, 2, 7, '#e5b45c'); r(16, 12, 3, 2, '#e5b45c'); e(10, 8, 8, 7, '#f7d07c'); e(9, 8, 6, 5, '#ffe9b8'); e(10, 9, 3, 3, '#f2c266'); e(11, 10, 1, 1, '#b9803e'); for (const [x, y] of [[4, 4], [15, 3], [3, 12], [14, 14]]) p(x, y, '#fff6dc'); }],
-  musicbox: ['오르골', 40, '#a8687e', (r, e, p, f) => {
-    // 거울 달린 뚜껑을 연 상자 위에서 발레리나가 돈다
-    const put = (rows, x, y, pal) => rows.forEach((row, j) => [...row].forEach((k, i) => pal[k] && p(x + i, y + j, pal[k])));
-    r(3, 5, 21, 16, '#ffb9ca'); r(4, 4, 19, 1, '#ffb9ca'); r(6, 3, 15, 1, '#ffd3de'); r(5, 6, 17, 14, '#d8ecf8'); r(6, 5, 15, 1, '#d8ecf8');
-    for (let i = 0; i < 5; i++) { p(7 + i, 12 - i, '#f6fcff'); p(7 + i, 13 - i, '#f6fcff'); }
-    r(1, 20, 25, 8, '#ffb9ca'); r(1, 20, 25, 1, '#ffe3ea'); r(1, 27, 25, 1, '#e892a9'); r(3, 22, 21, 4, '#ffd0db'); p(12, 23, '#ef6f8c'); p(14, 23, '#ef6f8c'); r(12, 24, 3, 1, '#ef6f8c'); p(13, 25, '#ef6f8c');
-    const pal = { K: '#9a6a5c', H: '#c08a70', S: '#ffe4d2', E: '#5f4650', B: '#ffb0b4', P: '#ff8fae', T: '#fff4f8', U: '#ffc4d6', G: '#e2b9a8' }, x = 6;
-    put(['......KKK......', '......KHK......', '.....KKKKK.....', '....KHHHHHK....', f % 2 ? '....KHSSSSK....' : '....KSSSSHK....', '....KSESESK....', '.S..KBSSSBK..S.', '..S..KSSSK..S..', '...SS.PPP.SS...', '.....SPPPS.....', '...UUTTTTTUU...', '.UTTTTTTTTTTTU.', f % 2 ? '..U.UTU.UTU.U..' : '.U.UTU.UTU.UT..', '......S........', '......S........', '.....GPG.......'], x, 4, pal);
+  musicbox: ['오르골', 40, '#b3945c', (r, e, p, f) => {
+    // 흰 받침에 금테를 두르고, 유리 덮개 안에서 금빛 별이 돈다
+    const W0 = '#fffdf9', S0 = '#f0e8dc', G = '#e8c46c', H = '#fff0b8', D = '#cfa24c', A = '#eef5f8';
+    e(13, 8, 8, 7, A); r(5, 8, 17, 11, A); r(7, 5, 1, 9, '#ffffff'); r(8, 3, 1, 3, '#ffffff'); r(20, 8, 1, 9, '#dde9ef'); r(12, 0, 3, 1, G); p(13, -1, H);
+    const star = [['.....G.....', '....GHG....', '....HHG....', 'GGGHHGGGGGG', '.GHHGGGGGD.', '..GGGGGGD..', '..GGGGGGD..', '.GGGD.GGGD.', '.GD.....DD.'], ['...G...', '..GHG..', '..HHG..', 'GGHHGGG', '.GHGGD.', '.GGGGD.', '.GGGGD.', '.GD.GD.', '.D...D.'], ['.G.', '.H.', '.H.', 'GHD', 'GHD', 'GHD', '.G.', '.G.', '.D.'], ['...G...', '..GHG..', '..GHH..', 'GGGHHGG', '.DGGHG.', '.DGGGG.', '.DGGGG.', '.DG.DG.', '.D...D.']][f];
+    r(13, 14, 1, 5, D); star.forEach((row, j) => [...row].forEach((k, i) => k !== '.' && p(13 - (row.length >> 1) + i, 5 + j, { G, H, D }[k])));
+    for (const [n, [x, y]] of [[7, 15], [19, 4], [19, 15]].entries()) p(x, y, (n + f) % 2 ? G : '#f6e6b8');
+    r(3, 19, 21, 1, G); r(3, 19, 7, 1, H); r(4, 20, 19, 6, W0); r(20, 20, 3, 6, S0); r(2, 26, 23, 1, G); r(2, 26, 8, 1, H); r(4, 27, 3, 1, D); r(20, 27, 3, 1, D);
+    for (const x of [6, 17]) { p(x, 22, G); p(x + 1, 23, G); p(x + 2, 23, G); p(x + 3, 22, G); p(x, 24, '#f3dca2'); p(x + 3, 24, '#f3dca2'); } p(13, 21, G); r(12, 22, 3, 2, G); p(13, 22, H); p(13, 24, G);
+    r(25, 22, 2, 1, D); p(26, 21 + f % 2, D); p(26, 20 + f % 2 * 3, H);
   }],
-  bear: ['곰 스피커', 35, '#8f6548', (r, e, p, f) => {
-    // 동그란 스피커를 안고 앉은 곰 인형
-    const A = '#f0cda2', L = '#fbe3c4', D = '#d9ab7c';
-    e(6, 5, 3, 3, A); e(20, 5, 3, 3, A); 
-    e(13, 21, 8, 7, A); e(6, 27, 4, 2, A); e(20, 27, 4, 2, A); r(3, 27, 3, 2, L); r(21, 27, 3, 2, L); p(4, 27, '#ffb9c0'); p(22, 27, '#ffb9c0');
-    e(13, 10, 10, 7, A); for (const x of [5, 20]) { r(x, 3, 2, 2, '#ffb9c0'); } for (let i = 7; i < 20; i++) p(i, 17, D);
-    e(13, 12, 3, 2, '#fff6e8'); r(12, 11, 3, 1, '#6d4c40'); p(13, 12, '#6d4c40'); p(12, 13, '#a87a66'); p(14, 13, '#a87a66');
-    r(7, 9, 2, 2, '#5b4038'); r(18, 9, 2, 2, '#5b4038'); r(4, 12, 3, 1, '#ffb0b0'); r(20, 12, 3, 1, '#ffb0b0');
-    e(13, 22, 6, 5, '#8fc3e6'); e(13, 22, 5, 4, '#5f7c9c'); e(13, 22, f % 2 ? 4 : 3, f % 2 ? 3 : 2, '#86a6c6'); e(13, 22, 1, 1, '#eef8ff'); r(10, 18, 3, 1, '#c8e6f8');
-    e(6, 21, 2, 2, A); e(20, 21, 2, 2, A); r(5, 23, 3, 1, D); r(19, 23, 3, 1, D);
+  suitcase: ['가방 턴테이블', 35, '#7d9c93', (r, e, p, f) => {
+    // 여행 가방 뚜껑을 열면 나오는 턴테이블
+    const M = '#b5e0d0', L = '#d8f2e8', D = '#8fc4b2', G = '#e6c37a';
+    r(4, 2, 19, 13, M); r(4, 2, 19, 1, L); r(6, 4, 15, 10, '#fff8ec'); r(6, 10, 15, 4, '#f3e3cc'); r(6, 10, 15, 1, '#e2cba9'); r(11, 5, 5, 4, '#ffc9d3'); r(12, 6, 3, 2, '#fff');
+    r(2, 15, 23, 4, '#fff3e0'); r(2, 15, 23, 1, '#fffcf4'); e(10, 16, 7, 1.6, '#5f566e'); e(10, 16, 4, .6, '#837996'); r(9, 16, 3, 1, '#ff9cab'); p([5, 8, 15, 12][f], [16, 15, 16, 17][f], '#c9c0d6');
+    r(20, 13, 2, 3, G); p(19, 14, '#b9aebf'); p(18, 15, '#b9aebf'); p(17, 15, '#ef8fa3'); p(22, 17, '#ef8fa3');
+    r(2, 19, 23, 8, M); r(2, 19, 23, 1, L); r(2, 26, 23, 1, D); r(2, 25, 2, 2, G); r(23, 25, 2, 2, G); r(2, 19, 2, 2, G); r(23, 19, 2, 2, G); r(6, 19, 3, 3, G); r(18, 19, 3, 3, G); p(7, 20, '#fff2c8'); p(19, 20, '#fff2c8'); r(10, 22, 7, 1, '#c99a6c'); r(10, 23, 1, 1, '#c99a6c'); r(16, 23, 1, 1, '#c99a6c');
+  }],
+  vintage: ['빈티지 라디오', 50, '#8a5f45', (r, e, p, f) => {
+    // 윗부분이 둥근 옛날 나무 라디오
+    const B = '#cf9a6d', L = '#e9bf94', D = '#a87350';
+    e(13, 10, 10, 9, B); r(3, 10, 21, 16, B); for (let i = 0; i < 9; i++) p(5 + i, [8, 6, 5, 4, 3, 3, 2, 2, 2][i], L); r(2, 26, 23, 1, D); r(4, 27, 3, 1, D); r(20, 27, 3, 1, D);
+    e(13, 11, 7, 6, '#fff1d6'); r(6, 11, 15, 5, '#fff1d6'); for (const x of [8, 11, 15, 18]) r(x, x === 8 || x === 18 ? 8 : 6, 1, x === 8 || x === 18 ? 8 : 10, D); r(6, 11, 15, 1, D); r(13, 5, 1, 11, D);
+    r(6, 18, 15, 6, '#8f6048'); r(7, 19, 13, 4, '#ffe9a8'); for (let x = 8; x < 20; x += 2) p(x, 19, '#c99a5c'); r(9 + f, 20, 1, 3, '#ef6f80'); r(7, 22, 13, 1, '#f7d888'); p(4, 21, '#f3d9a4'); p(4, 22, '#c99a5c'); p(22, 21, '#f3d9a4'); p(22, 22, '#c99a5c');
   }],
   jukebox: ['주크박스', 70, '#a8607a', (r, e, p, f) => { e(13, 9, 10, 9, '#ff9fb4'); r(3, 9, 21, 18, '#ff9fb4'); r(3, 27, 21, 1, '#c97a92'); e(13, 10, 7, 6, '#fff1c4'); r(6, 10, 15, 7, '#fff1c4'); e(13, 9, 4, 2, '#6a5f78'); e(13, 9, 1, .6, '#ffb0c0'); for (const [i, [x, y]] of [[4, 14], [4, 9], [7, 4], [13, 1], [19, 4], [22, 9], [22, 14]].entries()) r(x, y, 1, 2, ['#ffe98a', '#a9e4f5', '#c8f0c0', '#fff'][(i + f) % 4]); r(8, 14, 11, 2, '#f7c9d4'); for (let x = 8; x < 19; x += 2) p(x, 14, '#fff'); r(6, 19, 15, 7, '#ffe3a8'); for (let x = 7; x < 21; x += 3) r(x, 19, 1, 7, '#f0a07c'); e(13, 22, 2, 2, '#ff7f9a'); p(13, 21, '#fff'); }],
 };
@@ -481,7 +487,9 @@ const PLAYER_LOW = 62;
 function playerAt(id = using().music) { const s = player(id), x = (W >= 130 ? hangAt() + 14 : Math.round(W / 2) + 6) - (s.width >> 1); return [x, s.width, PLAYER_LOW - s.height, PLAYER_LOW]; }
 function drawPlayer(id) { const on = !trial && playing(), s = player(id, on ? Math.floor(time * 4) % 4 : 0), [x, w, y] = playerAt(id); px(x + 1, PLAYER_LOW - 1, w - 2, 2, 'rgba(50, 30, 30, .17)'); c.drawImage(s, x + wobble('music'), y); }
 DECO.music = { name: '음악', items: { '': ['없음', 0, () => {}], ...Object.fromEntries(Object.entries(PLAYERS).map(([id, [name, price]]) => [id, [name, price, () => drawPlayer(id)]])) } };
-ICONS.note = { rows: ['...KKKKKK', '...KKKKKK', '...K....K', '...K....K', '...K....K', '.KKK..KKK', 'KKKK.KKKK', 'KKKK.KKKK', '.KK...KK.'], pal: { K: '#b9a4ac' } };
+ICONS.note = { rows: ['.....KKKKKKK.', '....KPPPPPPPK', '....KPPPPPPPK', '....KPKKKKKPK', '....KPK...KPK', '....KPK...KPK', '..KKKPK.KKKPK', '.KPPPPKKPPPPK', 'KPPPPPKPPPPPK', 'KPPPPK.KPPPK.', '.KKKK...KKK..'], pal: { K: '#c78a9b', P: '#ffc3d0' } };
+/** 새 답변을 알리는 말풍선 */
+ICONS.reply = { rows: ['.KKKKKKKKK.', 'KWWWWWWWWWK', 'KWWWWWWWWWK', 'KWRWWRWWRWK', 'KWWWWWWWWWK', 'KWWWWWWWWWK', '.KKWWKKKKK.', '..KWK......', '..KK.......'], pal: { K: '#b8667c', W: '#ffffff', R: '#ef7f97' } };
 const BULBS = ['#f7cf5a', '#ef8b7d', '#8fd08a', '#8cc4ee'];
 const sag = x => 1 + Math.round(Math.sin((x % 28) / 28 * Math.PI) * 4);
 const rope = col => { for (let x = 0; x < W; x++) lx(x, sag(x), 1, 1, col); };
@@ -546,11 +554,11 @@ function decoIcon(slot, id) {
   if (slot === 'music') return id ? picture(`음악/${id}`, 1.5) : picture('note');
   const s = document.createElement('canvas'), [x, y, w, h] = (slot === 'lamp' && LAMPS[id]) || CROP[slot], keep = [S.hour, S.season]; s.width = w; s.height = h; S.hour = 'day'; lampOn = slot === 'lamp';
   const at = slot === 'wall' ? { hang: '' } : slot === 'floor' ? { rug: 'none' } : {};
-  if (SCENES[id] && slot === 'wall') { const k = [c, W]; W = 116; c = document.createElement('canvas').getContext('2d'); DECO.wall.items[id][2](); [c, W] = k; s.width = 66; s.height = 46; s.getContext('2d').drawImage(MURALS[id + 116], -50, -3); s.style.width = '66px'; S.hour = keep[0]; return s; }
+  if (SCENES[id] && slot === 'wall') { const k = [c, W]; W = 116; c = document.createElement('canvas').getContext('2d'); DECO.wall.items[id][2](); [c, W] = k; s.width = 66; s.height = 46; s.getContext('2d').drawImage(MURALS[id + 116], -50, -3); s.className = 'shot'; s.style.width = '66px'; S.hour = keep[0]; return s; }
   if (slot === 'wall') { const k = [c, W]; c = s.getContext('2d'); W = 60; c.translate(-6, id === 'panel' ? -20 : -3); DECO.wall.items[id][2](roomOf()); [c, W] = k; }
   else if (slot === 'floor') { const k = [c, W]; c = s.getContext('2d'); W = 60; c.translate(-6, -FLOOR - 2); DECO.floor.items[id][2](roomOf()); [c, W] = k; }
   else s.getContext('2d').drawImage(roomShot(200, { ...BARE, [slot]: id }, slot !== 'rug' && slot !== 'bed' && slot !== 'hang'), x, y, w, h, 0, 0, w, h);
-  S.hour = keep[0]; lampOn = false; const m = Math.min(2, 66 / w, 40 / h); s.style.width = `${Math.round(w * (m >= 1.5 ? m : Math.max(1, m)) * (w > 66 ? 66 / w : 1))}px`; return s;
+  S.hour = keep[0]; lampOn = false; const m = Math.min(2, 66 / w, 40 / h); s.className = 'shot'; s.style.width = `${Math.round(w * (m >= 1.5 ? m : Math.max(1, m)) * (w > 66 ? 66 / w : 1))}px`; return s;
 }
 
 /* ---------- 펫이 주는 선물 ----------
@@ -1322,7 +1330,7 @@ let partner = null, keysAt = '', dancing = false, notes = [], beatAt = 0, lastDa
 const NOTE = [['.KK', '.K.', '.K.', 'KK.', 'KK.'], ['.KKKK', '.K..K', '.K..K', 'KK.KK', 'KK.KK']], NOTE_COLORS = ['#ef8fa3', '#8fb8ea', '#f2b95c', '#9ccb8c', '#b79be0'];
 function mini(on) {
   const box = $('#mini'); if (on === !box.hidden) return; if (!on) { box.hidden = true; return; }
-  theme(); box.hidden = false; keysAt = ''; notes = []; $('#title').textContent = playing()?.name ?? ''; $('#keys').replaceChildren(...songKeys(() => { keysAt = ''; })); spot(); if (!dancing) { dancing = true; lastDance = performance.now(); requestAnimationFrame(dance); }
+  theme(); box.hidden = false; box.classList.toggle('folded', !!Hook.option('fold')); cover(); keysAt = ''; notes = []; $('#title').textContent = playing()?.name ?? ''; $('#keys').replaceChildren(...songKeys(() => { keysAt = ''; })); spot(); if (!dancing) { dancing = true; lastDance = performance.now(); requestAnimationFrame(dance); }
 }
 /** 재생기를 화면 안에 놓는다. 처음에는 입력창 위 오른쪽 */
 function spot(at = Hook.option('miniAt')) {
@@ -1330,6 +1338,14 @@ function spot(at = Hook.option('miniAt')) {
   const [x, y] = at?.length === 2 ? [at[0] * w, at[1] * h] : [w - 10, foot - box.offsetHeight - 10]; box.style.left = `${Math.round(Math.max(4, Math.min(w - 4, x)))}px`; box.style.top = `${Math.round(Math.max(4, Math.min(h - 4, y)))}px`;
 }
 addEventListener('resize', () => spot());
+/** 고른 이미지를 재생바 뒤에 깐다. 글자가 잘 보이게 창 색을 옅게 덮는다. */
+function cover() { const at = Hook.option('cover'), deck = $('.deck'); deck.classList.toggle('pic', !!at); deck.style.setProperty('--pic', at ? `url("${encodeURI(at)}")` : 'none'); }
+/** 접으면 펫만 남는다. 펫은 있던 자리에 그대로 둔다. */
+function foldMini(on) {
+  const box = $('#mini'), all = miniHost.getBoundingClientRect(), was = $('#dancer').getBoundingClientRect(); Hook.option('fold', on); box.classList.toggle('folded', on);
+  const q = box.getBoundingClientRect(), pet = $('#dancer').getBoundingClientRect(), at = [(was.x - (pet.x - q.x) - all.x) / Math.max(1, all.width - box.offsetWidth), (was.y - (pet.y - q.y) - all.y) / Math.max(1, all.height - box.offsetHeight)].map(v => Math.max(0, Math.min(1, v)));
+  Hook.option('miniAt', at); spot(at); Hook.flush();
+}
 function dance(now) {
   if ($('#mini').hidden) { dancing = false; return; } requestAnimationFrame(dance);
   const dt = Math.min(.1, (now - lastDance) / 1000); if (dt < 1 / 32) return; lastDance = now;
@@ -1349,12 +1365,17 @@ function drawDancer(q, on, dt) {
   notes = notes.filter(b => b.t < 1.75);
 }
 $('#off').onclick = () => { away = true; hear(); };
+$('#fold').onclick = () => foldMini(true);
 $('#title').onclick = () => show('songs');
 $('#seek').oninput = e => { seeking = true; e.target.style.setProperty('--v', `${e.target.value / 10}%`); };
 $('#seek').onchange = e => { seeking = false; seek(e.target.value / 1000); };
-$('#dancer').onpointerdown = e => { const q = $('#mini').getBoundingClientRect(); nudge = [e.clientX - q.x, e.clientY - q.y]; try { e.target.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ } };
-$('#dancer').onpointermove = e => { if (!nudge) return; const box = $('#mini'), all = miniHost.getBoundingClientRect(), at = [(e.clientX - nudge[0] - all.x) / Math.max(1, all.width - box.offsetWidth), (e.clientY - nudge[1] - all.y) / Math.max(1, all.height - box.offsetHeight)].map(v => Math.max(0, Math.min(1, v))); Hook.option('miniAt', at); spot(at); };
-$('#dancer').onpointerup = $('#dancer').onpointercancel = () => { if (nudge) { nudge = null; Hook.flush(); } };
+$('#grab').onpointerdown = e => { const q = $('#mini').getBoundingClientRect(); nudge = { x: e.clientX - q.x, y: e.clientY - q.y, from: [e.clientX, e.clientY], moved: false }; try { e.target.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ } };
+$('#grab').onpointermove = e => {
+  if (!nudge || (!nudge.moved && Math.hypot(e.clientX - nudge.from[0], e.clientY - nudge.from[1]) < 7)) return; nudge.moved = true;
+  const box = $('#mini'), all = miniHost.getBoundingClientRect(), at = [(e.clientX - nudge.x - all.x) / Math.max(1, all.width - box.offsetWidth), (e.clientY - nudge.y - all.y) / Math.max(1, all.height - box.offsetHeight)].map(v => Math.max(0, Math.min(1, v))); Hook.option('miniAt', at); spot(at);
+};
+$('#grab').onpointerup = () => { if (!nudge) return; const { moved } = nudge; nudge = null; if (moved) Hook.flush(); else if (Hook.option('fold')) foldMini(false); };
+$('#grab').onpointercancel = () => { nudge = null; };
 /** 물건을 쓰는 동안 매 순간 */
 function tickDo(dt) {
   const { act } = pet, every = s => Math.floor(pet.t / s) !== Math.floor((pet.t - dt) / s);
@@ -1620,7 +1641,15 @@ function stampRow(id) {
 }
 /** 음악 소품을 놓으면 음악이 켜지고, 치우면 꺼진다 */
 const placed = (slot, id) => { if (slot === 'music') { Hook.option('bgm', !!id); hear(); } };
-let dropping = '', adding = false;
+let dropping = '', adding = false, fetching = false;
+/** 재생바 배경 고르기 */
+function backdrop() {
+  const at = Hook.option('cover'), done = () => { fetching = false; cover(); if (S.win === 'set') show(); };
+  const pick = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => { if (!pick.files[0]) return; fetching = true; const file = pick.files[0]; show(); try { await Hook.setCover(file); } finally { done(); } } });
+  const choose = el('button', { className: 'swatch', textContent: at ? '' : fetching ? '올리는 중' : '이미지 고르기', title: '이미지 고르기', disabled: fetching, onclick: () => pick.click() }); choose.setAttribute('aria-label', '재생바 배경 이미지 고르기'); if (at) { choose.classList.add('has'); choose.style.backgroundImage = `url("${encodeURI(at)}")`; }
+  const row = el('div', { className: 'day pickbg' }, el('span', { textContent: '재생바 배경' }), el('span', { className: 'side' }, choose), pick);
+  if (at) { const x = el('button', { className: 'del', textContent: '×', onclick: () => Hook.setCover(null).then(done) }); x.setAttribute('aria-label', '재생바 배경 없애기'); row.querySelector('.side').append(x); } return row;
+}
 const VIEWS = {
   set() {
     const row = ([key, label]) => { const b = el('button', { onclick: () => { Hook.option(key, !Hook.option(key)); show(); } }, el('span', { textContent: label }), el('i')); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(Hook.option(key))); return b; };
@@ -1633,7 +1662,7 @@ const VIEWS = {
     const place = Hook.option('place'), look = city => refresh(city, true).then(ok => { envAt = ''; S.miss = !ok; if (S.win === 'set') show(); }), now = weather(place), city = el('select', { ariaLabel: '도시' }, el('option', { value: '', textContent: '도시 고르기' }), ...Object.entries(CITIES).map(([label, list]) => el('optgroup', { label }, ...Object.keys(list).map(n => el('option', { value: n, textContent: n })))));
     city.value = place || ''; city.onchange = () => { Hook.option('place', city.value); envAt = ''; S.miss = false; show(); if (city.value) look(city.value); };
     const sky = [flip('weather', '창밖에 실제 날씨 보기', on => { envAt = ''; if (on && place) look(place); }), ...(Hook.option('weather') ? [el('div', { className: 'day sub' }, el('span', { textContent: now ? `${SKY[now.kind]}, ${degree(now.temp)}` : !place ? '' : S.miss ? '날씨를 받지 못했어요' : '받는 중' }), city), el('small', { textContent: '날씨 제공 Open-Meteo' })] : [])];
-    const music = [flip('bgm', '배경음악', on => { if (on && !BAG.use.music) BAG.use = { ...BAG.use, music: 'radio' }; S.test = on; }), ...(Hook.option('bgm') ? [slide('bgmVol', '배경음악 크기'), el('button', { className: 'more', onclick: () => show('songs') }, el('span', { textContent: '플레이리스트' }), el('em', { textContent: `${songList().length}곡` })), flip('keep', '방이 닫혀도 계속 듣기')] : [])];
+    const music = [flip('bgm', '배경음악', on => { if (on && !BAG.use.music) BAG.use = { ...BAG.use, music: 'radio' }; S.test = on; }), ...(Hook.option('bgm') ? [slide('bgmVol', '배경음악 크기'), el('button', { className: 'more', onclick: () => show('songs') }, el('span', { textContent: '플레이리스트' }), el('em', { textContent: `${songList().length}곡` })), flip('keep', '방이 닫혀도 계속 듣기'), ...(Hook.option('keep') ? [backdrop()] : [])] : [])];
     const air = [flip('amb', '날씨 소리', on => { S.test = on; }), ...(Hook.option('amb') ? [slide('ambVol', '날씨 소리 크기')] : [])];
     return [el('div', { className: 'set' }, ...[['enabled', '답변을 기다리는 동안 펫 보기'], ['ask', '답변이 와도 내가 누를 때 열기']].map(row), ...sky, ...music, ...air, el('div', { className: 'day' }, el('span', { textContent: '내 생일' }), el('span', {}, month, day)))];
   },
@@ -1645,7 +1674,7 @@ const VIEWS = {
       const song = SONGS[s.id], on = !off.includes(s.id), li = el('div', { className: `line${on ? '' : ' out'}${s.id === now ? ' now' : ''}` }); li.dataset.id = s.id;
       if (dropping === s.id) { li.append(el('b', { textContent: '지울까요?' }), el('button', { className: 'say2', textContent: '지우기', onclick: () => { dropping = ''; Hook.option('off', off.filter(x => x !== s.id)); Hook.dropSong(s.id).then(() => { hear(); if (S.win === 'songs') show(); }); } }), el('button', { className: 'say2', textContent: '취소', onclick: () => { dropping = ''; show(); } })); return li; }
       const check = el('button', { className: 'check', onclick: () => { const next = on ? [...off, s.id] : off.filter(x => x !== s.id); if (songs.every(q => next.includes(q.id))) return; Hook.option('off', next); hear(); show(); } }); check.setAttribute('role', 'checkbox'); check.setAttribute('aria-checked', String(on)); check.setAttribute('aria-label', `${s.name} 넣기`);
-      const name = el('button', { className: 'name', onclick: () => start(s.id) }, el('span', { textContent: s.name }), el('small', { textContent: song ? clock((lengthOf(song) - startOf(song)) * stepOf(song)) : '' }));
+      const name = el('button', { className: 'name', onclick: () => start(s.id) }, el('span', { textContent: s.name }), el('small', { textContent: song ? clock(song.time) : '' }));
       const grip = el('span', { className: 'grip', title: '끌어서 순서 바꾸기', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9h12M6 15h12"/></svg>' });
       grip.onpointerdown = e => { e.preventDefault(); try { grip.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ } li.classList.add('held'); };
       grip.onpointermove = e => {
@@ -2118,7 +2147,7 @@ function gameDraw() {
 
 /* ---------- 누르기 ---------- */
 icon($('[data-act=pat]'), 'pat'); icon($('[data-act=snack]'), 'cookie'); icon($('[data-act=ball]'), 'ball');
-$('#peek').onclick = openAnswer;
+$('#peek').onclick = openAnswer; $('#mark').replaceChildren(picture('reply'));
 $('#who').onclick = () => show('dex');
 $('.acts').onclick = (e) => {
   const act = e.target.closest('button')?.dataset.act; if (!act || !live()) return;
