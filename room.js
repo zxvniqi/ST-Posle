@@ -2,7 +2,7 @@
    실리태번과 만나는 일(저장, 답변 감지, 편지 고르기)은 index.js가 Hook으로 넘겨준다.
    화면은 섀도 DOM 안에 있어서 테마 CSS와 서로 영향을 주지 않는다. */
 import { CITIES, SKY, weather, refresh } from './weather.js';
-import { SONGS, Listen, sound, skip, jump, seek, onward, progress, tempo, playing, thunder } from './sound.js';
+import { SONGS, Listen, sound, skip, jump, seek, onward, progress, tempo, beatNow, playing, thunder } from './sound.js';
 const css = await (await fetch(new URL('./room.css', import.meta.url))).text();
 const DEN = `<div class="den gone" id="den"><div>
   <canvas class="room" id="room" aria-label="펫의 방"></canvas>
@@ -1317,7 +1317,7 @@ function hear() {
   mini(rest);
 }
 document.addEventListener('visibilitychange', () => hear());
-Listen.change = s => { if (s) Hook.option('last', s.id); const b = $('#tray .tune b'); if (b) b.textContent = s?.name ?? ''; keysAt = ''; if (S.win === 'songs') show(); };
+Listen.change = s => { if (s) Hook.option('last', s.id); if (s?.path && !SONGS[s.id] && s.bpm === undefined) Hook.learn?.(s.id); const b = $('#tray .tune b'); if (b) b.textContent = s?.name ?? ''; keysAt = ''; if (S.win === 'songs') show(); };
 Listen.broken = s => { if (live()) say('재생하지 못해 다음 곡으로 넘어가요', s.name, 3000); };
 /** 이전, 재생과 멈춤, 다음 버튼. 멈춰 있을 때 곡을 넘기면 켜면서 넘긴다. */
 function songKeys(then) {
@@ -1362,15 +1362,16 @@ function dance(now) {
   const song = playing(), on = !!song, [at, all] = progress(), key = [Hook.option('bgm'), song?.id].join();
   if (key !== keysAt) { keysAt = key; if (on) $('#title').textContent = song.name; $('#keys').replaceChildren(...songKeys(() => { keysAt = ''; })); }
   if (!seeking) { const s = $('#seek'), v = all ? Math.min(1, at / all) : 0; s.value = Math.round(v * 1000); s.style.setProperty('--v', `${v * 100}%`); s.disabled = !all; }
-  if (on) beatAt += dt / tempo();
-  drawDancer($('#dancer').getContext('2d'), on, dt);
+  // 소리가 나는 자리에 박을 맞춘다. 조금 어긋나면 천천히 따라가고, 많이 어긋나면(건너뛰기, 다음 곡) 바로 옮긴다
+  const was = beatAt; if (on) { beatAt += dt / tempo(); const real = beatNow(), gap = real === null ? 0 : real - beatAt; beatAt += Math.abs(gap) > .6 ? gap : gap * .25; }
+  drawDancer($('#dancer').getContext('2d'), on, dt, Math.floor(beatAt) > Math.floor(was) && beatAt - was < 1);
 }
 /** 두 박씩 좌우로 옮겨 가며 통통 뛴다. 몸은 통째로 움직인다. */
-function drawDancer(q, on, dt) {
-  const who = partner ?? P, w = 64, h = 44, k = beatAt % 4, hop = on ? Math.round(Math.abs(Math.sin(beatAt * Math.PI)) * 4) : 0, x = 32 + (on ? Math.round(Math.sin(beatAt * Math.PI / 2) * 4) : 0), foot = h - 3;
+function drawDancer(q, on, dt, landed) {
+  const who = partner ?? P, w = 64, h = 44, k = Math.abs(Math.floor(beatAt)) % 2, hop = on ? Math.round(Math.abs(Math.sin(beatAt * Math.PI)) * 4) : 0, x = 32 + (on ? Math.round(Math.sin(beatAt * Math.PI / 2) * 4) : 0), foot = h - 3;
   q.imageSmoothingEnabled = false; q.clearRect(0, 0, w, h); q.fillStyle = 'rgba(50, 30, 30, .2)'; const r = (who.stage === 2 ? 8 : 6) - (hop >> 1); q.fillRect(x - r, foot, r * 2, 1); q.fillRect(x - r + 1, foot + 1, r * 2 - 2, 1);
   const art = who.stage ? petFrame(who.id, { pose: 'sit', f: 0, mood: on ? 'happy' : 'open', baby: who.stage === 1, wear: who.stage === 1 ? '' : who.wear.join('.') }) : eggFrame(groupOf(who.id), Math.min(2, who.crack || 0)); q.drawImage(art, x - OX, foot - OY - hop);
-  if (on && Math.floor(beatAt) !== Math.floor(beatAt - dt / tempo())) notes.push({ x: x + (Math.floor(k) % 2 ? 13 : -15), y: foot - 16, side: Math.floor(k) % 2 ? 1 : -1, t: 0, n: NOTE[Math.floor(Math.random() * 2)], col: NOTE_COLORS[Math.floor(Math.random() * 5)] });
+  if (on && landed) notes.push({ x: x + (k ? 13 : -15), y: foot - 16, side: k ? 1 : -1, t: 0, n: NOTE[Math.floor(Math.random() * 2)], col: NOTE_COLORS[Math.floor(Math.random() * 5)] });
   for (const b of notes) { b.t += dt; const nx = Math.round(b.x + b.side * b.t * 4 + Math.sin(b.t * 4) * 2), ny = Math.round(b.y - b.t * 13); q.globalAlpha = Math.min(1, (1.8 - b.t) * 1.6); q.fillStyle = b.col; b.n.forEach((row, j) => [...row].forEach((c, i) => c === 'K' && q.fillRect(nx + i, ny + j, 1, 1))); q.globalAlpha = 1; }
   notes = notes.filter(b => b.t < 1.75);
 }

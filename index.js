@@ -275,12 +275,25 @@ Hook.option = (key, value) => {
 /** 직접 넣은 음악. 실리태번 서버의 내 파일 폴더에 두어 다른 기기에서도 나온다. */
 const post = (url, body) => fetch(url, { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify(body) });
 const base64 = file => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => no(r.error); r.readAsDataURL(file); });
+/** 춤출 빠르기를 한 번만 재서 곡에 적어 둔다. 한 곡씩 차례로 하고, 박을 찾지 못한 곡은 bpm을 0으로 둔다. */
+const learning = new Set(); let turn = Promise.resolve();
+function learn(song, file) {
+  if (learning.has(song.id)) return; learning.add(song.id);
+  turn = turn.then(async () => {
+    try {
+      if (!file) { const r = await fetch(song.path); if (!r.ok) return; file = await r.blob(); }
+      const { beatOf } = await import('./beat.js'), found = await beatOf(file).catch(() => null), now = bag().songs.find(s => s.id === song.id); if (!now) return;
+      Object.assign(now, found ?? { bpm: 0, at: 0 }); Hook.flush();
+    } catch (e) { console.warn('[답변 대기 펫] 박자 찾기', e); }
+  });
+}
+Hook.learn = id => { const song = bag().songs.find(s => s.id === id); if (song) learn(song); };
 Hook.addSongs = async files => {
   for (const file of files) {
     const [, name, ext = ''] = file.name.match(/^(.*?)(?:\.([a-z0-9]+))?$/i) ?? [], kind = ext.toLowerCase();
     if (!['mp3', 'm4a', 'ogg', 'oga', 'opus', 'wav', 'flac', 'aac', 'webm', 'mp4'].includes(kind) || file.size > 40 * 2 ** 20) { toastr.warning(file.size > 40 * 2 ** 20 ? '40MB보다 큰 파일은 넣을 수 없습니다.' : '음악 파일만 넣을 수 있습니다.', file.name); continue; }
     const id = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    try { const r = await post('/api/files/upload', { name: `waitingpet_${id}.${kind}`, data: await base64(file) }); if (!r.ok) throw new Error(r.status); const { path } = await r.json(); bag().songs.push({ id, name: name.trim().slice(0, 60) || '내 음악', path }); Hook.flush(); }
+    try { const r = await post('/api/files/upload', { name: `waitingpet_${id}.${kind}`, data: await base64(file) }); if (!r.ok) throw new Error(r.status); const { path } = await r.json(), song = { id, name: name.trim().slice(0, 60) || '내 음악', path }; bag().songs.push(song); Hook.flush(); learn(song, file); }
     catch (e) { console.error('[답변 대기 펫] 음악 올리기', e); toastr.error('파일을 올리지 못했습니다.', file.name); }
   }
 };
