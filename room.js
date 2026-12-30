@@ -1206,7 +1206,7 @@ const USE = {
   },
 };
 /** 음악 소품. 누르면 음악이 나오고 아래에 곡을 고르는 줄이 열린다. */
-USE.music = self => { const [x, w] = playerAt(); visit(x + w / 2 + (pet.x > x + w / 2 ? 20 : -20), () => { pet.dir = pet.x > x ? -1 : 1; doing('dance', self ? 4 : 5); }); };
+USE.music = self => { const [x, w] = playerAt(); visit(x + w / 2 + (pet.x > x + w / 2 ? 20 : -20), () => { pet.dir = pet.x > x ? -1 : 1; doing('dance', self ? 4 : 5, { from: undefined, move: 'hop' }); }); };
 function useMusic() {
   jiggle('music', .4); if (!Hook.option('bgm')) Hook.option('bgm', true); hear(); tunes(); pet.rest = 0;
   if (S.stage && !busy() && !P.flu) USE.music();
@@ -1386,12 +1386,24 @@ $('#grab').onpointermove = e => {
 };
 $('#grab').onpointerup = () => { if (!nudge) return; const { moved } = nudge; nudge = null; if (moved) Hook.flush(); else foldMini(!Hook.option('fold')); };
 $('#grab').onpointercancel = () => { nudge = null; };
+/* 방에서 추는 춤. 노래의 박에 맞춰 뛰고, 출 때마다 콩콩 뛰기, 좌우로 옮겨 뛰기, 빙글 돌기 가운데 하나를 고른다. */
+let danceAt = 0;
+const beats = () => beatNow() ?? time / tempo();
+/** 흥이 나면 그 자리에서 추기 시작한다. 여덟 박에서 열여섯 박까지 추고 한동안 쉰다. */
+const boogie = () => { danceAt = time + 18 + Math.random() * 14; doing('dance', tempo() * pick1([8, 12, 16]), { from: undefined, move: pick1(['hop', 'sway', 'twirl']) }); };
+function groove() {
+  const b = beats(), n = Math.floor(b), fresh = n !== pet.beat; pet.beat = n; pet.from ??= pet.x;
+  if (pet.move === 'sway') { pet.from = Math.max(22, Math.min(W - 22, pet.from)); const to = pet.from + Math.sin(b * Math.PI / 2) * 6; pet.x += (to - pet.x) * .35; pet.dir = Math.cos(b * Math.PI / 2) < 0 ? -1 : 1; }
+  else if (pet.move === 'twirl') pet.dir = n % 4 === 3 ? (Math.floor(b * 4) % 2 ? 1 : -1) : n & 4 ? 1 : -1;
+  else if (fresh && n % 2 === 0) pet.dir *= -1;
+  if (fresh && n % 2 === 0) bits.push({ k: 'note', x: pet.x + pet.dir * 11, y: petTop() + 4, vx: pet.dir * 4, vy: -9, g: 0, t: 0, life: 1.4, col: pick1(['#ef8fa3', '#8fb8e6', '#e5b04c', '#9fcf9a']) });
+}
 /** 물건을 쓰는 동안 매 순간 */
 function tickDo(dt) {
   const { act } = pet, every = s => Math.floor(pet.t / s) !== Math.floor((pet.t - dt) / s);
   pet.mood = act === 'fright' ? (pet.t < 1 ? 'yuck' : 'wow') : ['joy', 'warm', 'toy', 'dance'].includes(act) || (act === 'look' && pet.t > .8) ? 'happy' : act === 'look' ? 'wow' : '';
   if (act === 'preen' && every(.8)) pet.dir *= -1;
-  if (act === 'dance' && every(.55)) pet.dir *= -1;
+  if (act === 'dance') { if (!playing()) return go('idle', { next: 1.2 }); groove(); }
   if (act === 'roll') pet.x = pet.from + Math.sin(pet.t / pet.until * Math.PI * 2) * 12;
   if (act === 'warm' && every(.5)) bits.push({ k: 'dot', x: W - 20 + (Math.random() - .5) * 8, y: 46, vx: -4, vy: -12, g: 0, t: 0, life: .9, col: pick1(['#ffb35c', '#ffd97a']) });
   if (act === 'water' && every(.12) && pet.t < 1.7) bits.push({ k: 'dot', x: shelfX() + 21 + Math.random() * 5, y: 8, vx: 0, vy: 12, g: 60, t: 0, life: .35, col: '#9fd4f5' });
@@ -1399,7 +1411,8 @@ function tickDo(dt) {
 }
 function drawDo() {
   if (pet.state !== 'do') return;
-  if (pet.act === 'read') { const x = Math.round(pet.x), flip = pet.t % 1.6 < .15; px(x - 7, FEET - 6, 14, 6, '#c98a9a'); px(x - 6, FEET - 7, 6, 6, '#fffaf0'); px(x + 1, FEET - 7, 6, 6, '#fffaf0'); if (flip) px(x - 2, FEET - 9, 3, 7, '#fff'); else for (const a of [-5, 2]) { px(x + a, FEET - 5, 4, 1, '#d9c3b4'); px(x + a, FEET - 3, 3, 1, '#d9c3b4'); } }
+  // 아기는 얼굴이 낮아서 책을 바닥에 내려놓고 본다
+  if (pet.act === 'read') { const x = Math.round(pet.x), y = FEET + (S.stage === 1 ? 6 : 0), flip = pet.t % 1.6 < .15; px(x - 7, y - 6, 14, 6, '#c98a9a'); px(x - 6, y - 7, 6, 6, '#fffaf0'); px(x + 1, y - 7, 6, 6, '#fffaf0'); if (flip) px(x - 2, y - 9, 3, 7, '#fff'); else for (const a of [-5, 2]) { px(x + a, y - 5, 4, 1, '#d9c3b4'); px(x + a, y - 3, 3, 1, '#d9c3b4'); } }
   if (pet.act === 'water') c.drawImage(thing('can'), shelfX() + 23, 0 + Math.round(Math.sin(time * 8) * .6));
 }
 function toward(x, speed, dt) {
@@ -1481,6 +1494,7 @@ function tick(dt) {
     const lull = lampSet === false && env().dark > .55;
     if (pet.rest > (lull ? 5 : 34)) lull || P.flu || Math.random() < .65 ? visit(BED, () => go('sleep', { bed: true })) : go('sleep');
     else if (P.flu && pet.t > .8 && Math.random() < dt * .22) go('sneeze');
+    else if (!P.flu && !lull && pet.t > .6 && time > danceAt && playing()) boogie();
     else if (pet.t > pet.next && Math.random() < .24) { const k = pick1(['window', 'window', ...(hasShelf() ? ['book'] : []), ...(hasHang() ? ['hang'] : []), ...(['rain', 'snow', 'storm'].includes(env().w?.kind) ? ['window', 'window'] : []), ...(P.flu ? [] : ['rug', ...(playing() && using().music ? ['music', 'music'] : []), ...(using().prop.length ? ['prop'] : [])])]); k === wish ? go('walk', { to: edge(W * .4) }) : USE[k](true); }
     else if (pet.t > pet.next) go('walk', { to: edge(W * (.25 + Math.random() * .55)) });
   } else if (st === 'sleep') {
@@ -1493,7 +1507,7 @@ function tick(dt) {
   if (guest) tickGuest(dt);
   if (playing() && using().music && Math.random() < dt * .9) { const [x, w, y] = playerAt(); bits.push({ k: 'note', x: x + w / 2 + (Math.random() - .5) * 14, y: y + 4, vx: (Math.random() - .5) * 8, vy: -9, g: 0, t: 0, life: 1.8, col: pick1(['#ef8fa3', '#8fb8e6', '#e5b04c', '#9fcf9a']) }); }
   tickStorm(); if ((heard += dt) > .5) hear();
-  if (pet.state === 'do') pet.y = pet.act === 'dance' ? Math.round(Math.abs(Math.sin(pet.t * 5.7)) * 3) : pet.act === 'fright' ? Math.round(Math.max(0, Math.sin(Math.min(1, pet.t * 3) * Math.PI)) * 7) : pet.act === 'toy' ? (pet.up ? Math.min(pet.up, pet.t * 90) : Math.round(Math.abs(Math.sin(pet.t * 8)) * 2)) : 0;
+  if (pet.state === 'do') pet.y = pet.act === 'dance' ? Math.round(Math.abs(Math.sin(beats() * Math.PI)) * 4) : pet.act === 'fright' ? Math.round(Math.max(0, Math.sin(Math.min(1, pet.t * 3) * Math.PI)) * 7) : pet.act === 'toy' ? (pet.up ? Math.min(pet.up, pet.t * 90) : Math.round(Math.abs(Math.sin(pet.t * 8)) * 2)) : 0;
   else if (!['happy', 'wave', 'offer', 'hunt', 'held'].includes(pet.state)) pet.y = pet.state === 'sleep' && pet.bed ? LIE : 0;
   bits.forEach(b => { b.t += dt; if (b.t <= 0) return; b.x += (b.vx ?? 0) * dt; if (b.vy != null) { b.vy += (b.g ?? 0) * dt; b.y += b.vy * dt; } else b.y -= (b.k === 'crumb' ? -14 : 11) * dt; });
   bits = bits.filter(b => b.t < b.life);
@@ -1825,7 +1839,7 @@ export function begin(no) {
   for (const id of ['#paper', '#record', '#naming']) $(id).hidden = true;
   $('#say').classList.remove('on'); tray(false); theme(); mode = 'wait';
   $('#den').classList.remove('gone'); size();
-  pet.x = W / 2; pet.y = 0; go('idle', { next: 1.5, rest: 0 });
+  pet.x = W / 2; pet.y = 0; go('idle', { next: 1.5, rest: 0 }); danceAt = time + 3 + Math.random() * 5;
   if (full() && !S.stage) startHatch();
   else if (full()) { S.grown = 0; if (S.stage < 2) { S.stage++; later(() => { puff(5); say(`${nameOf(S.id)}, 다 자랐어요`); }, 600); } else P.owed = true; }
   if (S.stage && P.left <= 0 && !P.crave && me().stamps.length < 6) askSnack();
