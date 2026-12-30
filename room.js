@@ -3,6 +3,7 @@
    화면은 섀도 DOM 안에 있어서 테마 CSS와 서로 영향을 주지 않는다. */
 import { CITIES, SKY, weather, refresh } from './weather.js';
 import { SONGS, atEnd, Listen, sound, skip, jump, seek, onward, progress, tempo, beatNow, playing, thunder } from './sound.js';
+import { PICKS } from './field.js';
 const css = await (await fetch(new URL('./room.css', import.meta.url))).text();
 const DEN = `<div class="den gone" id="den"><div>
   <canvas class="room" id="room" aria-label="펫의 방"></canvas>
@@ -1046,7 +1047,7 @@ function askName() { naming = true; $('#say').classList.remove('on'); $('#call')
 function saveName() {
   if (!naming || $('#naming').hidden) return;
   P.name = $('#call').value.trim(); P.named = true; $('#call').blur(); naming = false; leave($('#naming'), { opacity: 0, transform: 'translate(-50%, -7px)' }, 150, () => { $('#naming').hidden = true; }); sync();
-  if (!live()) return void setTimeout(fold, 500);
+  if (!live()) return void setTimeout(fold, 260);
   go('happy', { mood: 'happy', next: 1.4 }); puff(3);
 }
 /** 악세사리만 따로 그려 가운데에 놓은 그림 */
@@ -1306,7 +1307,8 @@ let heard = 0;
 /** 지금 바깥에서 들릴 소리 */
 function airNow() {
   // 맑고 흐린 날에는 바람과 풍경 소리만 가끔 난다
-  const { w, season, night } = env(), late = night > .55, calm = season === 'spring' ? (late ? 'breeze' : 'birds') : season === 'summer' ? (late ? 'cricket' : 'cicada') : season === 'autumn' && late ? 'cricket' : 'breeze';
+  // 창밖 풍경을 계절에 맡겨 두었어도 소리는 고른 도시의 날씨를 따른다
+  const { season, night } = env(), w = weather(Hook.option('place')), late = night > .55, calm = season === 'spring' ? (late ? 'breeze' : 'birds') : season === 'summer' ? (late ? 'cricket' : 'cicada') : season === 'autumn' && late ? 'cricket' : 'breeze';
   if (!w) return season === 'winter' ? 'snow' : season === 'autumn' && !late ? 'wind' : calm;
   if (w.kind === 'rain') return `rain${w.much}`; if (['storm', 'snow'].includes(w.kind)) return w.kind;
   return w.wind >= 28 ? 'wind' : w.kind === 'fog' ? 'fog' : w.kind === 'cloud' ? 'breeze' : calm;
@@ -1338,12 +1340,16 @@ let heardList = null;
 const listHeard = () => { const l = listNow(); if (heardList === null || !l || l.ids.length) heardList = l?.id ?? ''; return heardList; };
 /** 방이나 창이 닫혀도 계속 듣는 중인지. away는 재생기를 직접 껐거나 아직 방에서 음악을 튼 적이 없을 때 */
 let away = true;
+/** 직접 고른 소리를 방이 닫힌 뒤에도 틀지. 한 번도 들은 적이 없으면 저절로 나지 않는다. */
+let airAway = true;
+const airPicked = () => Hook.option('airMode') === 'pick';
 /** 설정과 방의 모습에 맞춰 소리를 켜고 끈다. 방이 닫히면 '계속 듣기'일 때만 음악이 이어지고, 화면이 가려지면 멈춘다. */
 function hear(restart = false) {
   heard = 0; const o = Hook.option, open = live() || S.test, on = open && !document.hidden, can = o('enabled') && BAG.use.music;
   if (open && o('bgm') && BAG.use.music) away = false; if (!open && !(o('keep') && can)) away = true;
+  const free = airPicked(); if (open && o('amb')) airAway = false; if (!o('amb') || (!open && !(free && o('airKeep')))) airAway = true;
   const rest = !open && !away; if (rest && !document.hidden && P.v) partner = P;
-  sound({ tune: !!((on || (rest && !document.hidden)) && o('bgm') && BAG.use.music), vol: +o('bgmVol'), list: songList(), playlist: listHeard(), restart: restart === true, last: o('last'), box: BAG.use.music, air: on && o('amb') ? airNow() : '', airVol: +o('ambVol'), fire: BAG.use.lamp === 'fire' });
+  sound({ tune: !!((on || (rest && !document.hidden)) && o('bgm') && BAG.use.music), vol: +o('bgmVol'), list: songList(), playlist: listHeard(), restart: restart === true, last: o('last'), box: BAG.use.music, air: airAway || document.hidden ? '' : free ? o('airs').join('+') : airNow(), free, airVol: +o('ambVol'), fire: BAG.use.lamp === 'fire' });
   mini(rest);
 }
 document.addEventListener('visibilitychange', () => hear());
@@ -1609,7 +1615,7 @@ function openRecord() {
 }
 function closeRecord() {
   reading = false; $('#record').classList.add('away'); setTimeout(() => { if (!reading) $('#record').hidden = true; }, 320);
-  if (!live()) return void setTimeout(fold, 340);
+  if (!live()) return void setTimeout(fold, 330);
   if (P.partied !== party.no) { P.partied = party.no; BAG.coins += 100; burst(9, party.x, FEET - 22, ['coin'], 52, 'pic'); say('축하 코인 100개'); }
   go('happy', { mood: 'happy', next: 1.4 }); puff(3); sync();
 }
@@ -1695,7 +1701,7 @@ function closeMail(keep) {
   const m = mail; reading = false; mail = P.mail = null;
   if (keep && !B.box.some(b => b.text === m.text)) B.box.unshift(m);
   $('#paper').classList.add('away'); setTimeout(() => { if (!reading) $('#paper').hidden = true; }, 320);
-  if (!live()) return void setTimeout(fold, 340);
+  if (!live()) return void setTimeout(fold, 330);
   go('happy', { mood: 'happy', next: 1.4 }); puff(3); keep && say('편지함에 넣었어요');
   sync();
 }
@@ -1741,9 +1747,15 @@ const VIEWS = {
     // 창밖 날씨
     const place = Hook.option('place'), look = city => refresh(city, true).then(ok => { envAt = ''; S.miss = !ok; if (S.win === 'set') show(); }), now = weather(place), city = el('select', { ariaLabel: '도시' }, el('option', { value: '', textContent: '도시 고르기' }), ...Object.entries(CITIES).map(([label, list]) => el('optgroup', { label }, ...Object.keys(list).map(n => el('option', { value: n, textContent: n })))));
     city.value = place || ''; city.onchange = () => { Hook.option('place', city.value); envAt = ''; S.miss = false; show(); if (city.value) look(city.value); };
-    const sky = [flip('weather', '창밖에 실제 날씨 보기', on => { envAt = ''; if (on && place) look(place); }), ...(Hook.option('weather') ? [el('div', { className: 'day sub' }, el('span', { textContent: now ? `${SKY[now.kind]}, ${degree(now.temp)}` : !place ? '' : S.miss ? '날씨를 받지 못했어요' : '받는 중' }), city), el('small', { textContent: '날씨 제공 Open-Meteo' })] : [])];
+    const cityRow = () => [el('div', { className: 'day sub' }, el('span', { textContent: now ? `${SKY[now.kind]}, ${degree(now.temp)}` : !place ? '' : S.miss ? '날씨를 받지 못했어요' : '받는 중' }), city), el('small', { textContent: '날씨 제공 Open-Meteo' })];
+    const sky = [flip('weather', '창밖에 실제 날씨 보기', on => { envAt = ''; if (on && place) look(place); }), ...(Hook.option('weather') ? cityRow() : [])];
     const music = [flip('bgm', '배경음악', on => { if (on && !BAG.use.music) BAG.use = { ...BAG.use, music: 'radio' }; S.test = on; }), ...(Hook.option('bgm') ? [slide('bgmVol', '배경음악 크기'), el('button', { className: 'more', onclick: () => show('songs') }, el('span', { textContent: '플레이리스트' }), el('em', { textContent: `${listNow() ? `${listNow().name}, ` : ''}${songList().length}곡` })), flip('keep', '방이 닫혀도 계속 듣기'), ...(Hook.option('keep') ? [backdrop()] : [])] : [])];
-    const air = [flip('amb', '날씨 소리', on => { S.test = on; }), ...(Hook.option('amb') ? [slide('ambVol', '날씨 소리 크기')] : [])];
+    // 날씨 소리: 실제 날씨를 따르거나, 듣고 싶은 소리를 골라 겹쳐 듣는다
+    const airs = Hook.option('airs'), chip = (label, on, onclick) => { const b = el('button', { textContent: label, onclick: () => { onclick(); S.test = true; hear(); show(); } }); b.setAttribute('aria-pressed', String(on)); return b; };
+    const mode = (id, label) => chip(label, Hook.option('airMode') === id, () => { Hook.option('airMode', id); if (id === 'real' && place) look(place); });
+    const air = [flip('amb', '날씨 소리', on => { S.test = on; if (on && !airPicked() && place) look(place); }), ...(Hook.option('amb') ? [el('div', { className: 'slots modes' }, mode('real', '실제 날씨'), mode('pick', '직접 고르기')),
+      ...(airPicked() ? [el('div', { className: 'slots picks' }, ...Object.entries(PICKS).map(([id, [name]]) => chip(name, airs.includes(id), () => Hook.option('airs', airs.includes(id) ? airs.filter(x => x !== id) : [...airs, id])))), slide('ambVol', '날씨 소리 크기'), flip('airKeep', '방이 닫혀도 계속 듣기')]
+        : [...(Hook.option('weather') ? [] : cityRow()), slide('ambVol', '날씨 소리 크기')])] : [])];
     return [el('div', { className: 'set' }, ...[['enabled', '답변을 기다리는 동안 펫 보기'], ['ask', '답변이 와도 내가 누를 때 열기']].map(row), colors, ...sky, ...music, ...air, el('div', { className: 'day' }, el('span', { textContent: '내 생일' }), el('span', {}, month, day)))];
   },
   /** 위에서부터 차례로 나오고, 마지막 곡에서 멈춘다. 이름을 누르면 바로 틀고, 동그라미로 넣고 뺀다. */
@@ -1908,7 +1920,7 @@ export function begin(no) {
   for (const id of ['#paper', '#record', '#naming']) $(id).hidden = true;
   $('#say').classList.remove('on'); tray(false); theme(); mode = 'wait'; seen = true;
   // 접힌 모습을 먼저 재어 두어야 펼쳐지는 움직임이 나온다
-  void $('#den').offsetHeight; $('#den').classList.remove('gone'); size();
+  $('#den').style.transitionDuration = ''; void $('#den').offsetHeight; $('#den').classList.remove('gone'); size();
   pet.x = W / 2; pet.y = 0; go('idle', { next: 1.5, rest: 0 });
   if (full() && !S.stage) startHatch();
   else if (full()) { S.grown = 0; if (S.stage < 2) { S.stage++; later(() => { puff(5); say(`${nameOf(S.id)}, 다 자랐어요`); }, 600); } else P.owed = true; }
@@ -1932,7 +1944,7 @@ export function begin(no) {
   if (!hold && !gift && !naming && !mail && !hatch) longing();
   if (P.flu && !hold && !mail) later(() => say('감기에 걸려서 기운이 없어요'), 900);
   if (S.stage && !hatch && !naming && Math.random() < .4) later(() => { if (live() && !busy()) invite(); }, 7000 + Math.random() * 9000);
-  if (Hook.option('weather')) refresh(Hook.option('place')).then(ok => { if (ok) envAt = ''; });
+  if (Hook.option('weather') || (Hook.option('amb') && !airPicked())) refresh(Hook.option('place')).then(ok => { if (ok) envAt = ''; });
   onward(); sync(); run(); hear();
 }
 /** 답변이 도착했을 때. '직접 열기'면 방을 그대로 두고 알리기만 한다. */
@@ -1948,16 +1960,18 @@ export function openAnswer() {
   mode = 'text'; hear(); if (item && !item.vx) BAG.food[item.food]++; item = ball = null; tray(false);
   if (!reading && !naming) { go('wave'); S.stage && puff(1); } sync();
   if (earned) bits.push({ k: 'pic', col: 'coin', x: pet.x + 17, y: FEET - 16, vx: 0, vy: -16, g: 0, t: 0, life: 1 });
-  later(() => { Hook.release(asked); if (!reading && !naming) fold(); }, 900);
+  later(() => { Hook.release(asked); if (!reading && !naming) fold(); }, 260);
 }
-const FOLD = 320;
 /** 방을 접는다. 다 접히면 채팅에서 떼어 낸다. */
-function fold() {
-  Hook.release(); Hook.part(FOLD); $('#den').classList.add('gone');
-  setTimeout(() => { if ($('#den').classList.contains('gone')) close(); }, calm.matches ? 0 : FOLD + 20);
+function fold(ms = 160) {
+  const den = $('#den'); Hook.release(); Hook.part(ms); den.style.transitionDuration = `${ms}ms`; den.classList.add('gone');
+  setTimeout(() => { if (den.classList.contains('gone')) close(); }, calm.matches ? 0 : ms + 10);
 }
-/** 중지나 오류로 끝났을 때. 하던 것을 접고 바로 사라진다. */
-export function cancel() { if (!live()) return; endGame(); mode = 'text'; hear(); if (item && !item.vx) BAG.food[item.food]++; item = null; fold(); sync(); }
+/** 중지나 오류로 끝났을 때. 하던 것을 접고 바로 사라진다. 답변을 열어 접히기를 기다리던 중이어도 마찬가지 */
+export function cancel() {
+  if (mode === 'off' || $('#den').classList.contains('gone')) return;
+  endGame(); mode = 'text'; hear(); if (item && !item.vx) BAG.food[item.food]++; item = null; fold(90); sync();
+}
 /** 바로 치운다. 채팅을 바꿀 때 */
 export function close() {
   if (mode === 'off') return;

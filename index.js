@@ -4,13 +4,15 @@ import { installPlaylists } from './library.js';
 import { bubbleFrom } from './bubble.js';
 import { Hook, denHost, winHost, miniHost, bind, newPet, purse, answered, begin, arrive, cancel, close, show, state } from './room.js';
 
-const KEY = 'waiting_pet', DELAY = 2000;
+const KEY = 'waiting_pet';
 const ctx = () => SillyTavern.getContext();
 
 /* ---------- 저장 ---------- */
 const START = { enabled: true, ask: true, birthday: '', own: [], use: { wall: '', floor: '', curtain: '', rug: '', hang: '', top: '', lamp: '', bed: '', music: '', prop: [] }, dex: {}, box: [],
   // 창밖 날씨와 소리. off는 틀지 않을 곡, songs는 직접 넣은 곡
   weather: false, place: '', bgm: false, bgmVol: .5, amb: false, ambVol: .5, off: [], songs: [],
+  // 날씨 소리: 실제 날씨(real)를 따르거나 직접 고르기(pick). 고른 소리들, 방이 닫혀도 계속 듣기
+  airMode: 'real', airs: ['rain2'], airKeep: true,
   // 플레이리스트 순서, 마지막으로 들은 곡, 방이 닫혀도 계속 듣기, 재생기 자리(화면 폭과 높이의 비율)
   order: [], last: '', keep: false, miniAt: [],
   // 재생기 접기, 재생바 배경 이미지
@@ -241,11 +243,15 @@ function start(type) {
   active = { type }; target = type === 'swipe' ? lastMes() : null;
   watcher.disconnect(); watcher.observe(chatBox(), { childList: true });
   if (state() === 'wait') return place();
-  wake = setTimeout(() => {
-    if (!active || !making()) return;
-    stuck = atBottom(); grows.disconnect(); grows.observe(row); place(); buildRow(); if (!calm.matches) row.animate([{ opacity: 0 }, { opacity: 1 }], 240);
+  // 보낸 글이 화면에 붙고 나면 바로 띄운다. 이어 쓰기처럼 새 글이 없으면 잠깐만 기다린다
+  const from = Date.now(), open = () => {
+    const past = Date.now() - from, ready = target || type === 'quiet' || lastMes()?.getAttribute('is_user') === 'true' || past > 500;
+    if (!active || past > 8000) return;
+    if (!ready || !making()) { wake = setTimeout(open, 50); return; }
+    stuck = atBottom(); grows.disconnect(); grows.observe(row); place(); buildRow(); if (!calm.matches) row.animate([{ opacity: 0 }, { opacity: 1 }], 140);
     begin(type === 'swipe' ? replies() : replies() + (target ? 0 : 1));
-  }, DELAY);
+  };
+  wake = setTimeout(open, 120);
 }
 /** 글자가 나오기 시작했거나 답변이 다 왔을 때 */
 function came() { clearTimeout(wake); if (state() === 'wait') arrive(); }
@@ -256,6 +262,8 @@ function halt() {
   // 접힐 때는 아직 받는 중으로 보여 채팅 저장을 건너뛰므로 조금 뒤에 다시 본다
   setTimeout(Hook.flush, 1500);
 }
+// 실리태번이 중지를 알리는 것보다 먼저, 버튼을 누르는 순간 접는다
+document.addEventListener('click', e => { if (e.target.closest?.('#mes_stop')) halt(); }, true);
 /** 답변 없이 끝났는지 잠깐 뒤에 본다. 아직 만드는 중이면 끝날 때까지 다시 보고, 새 생성(그룹, 도구 부르기)으로 이어지면 그대로 둔다. */
 function ended() {
   const was = active; if (!was) return; was.done = true;

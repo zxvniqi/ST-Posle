@@ -88,7 +88,6 @@ export const lengthOf = song => (song.steps ?? 8) * 8 * FORM.length, stepOf = so
    쉬지 않고 이어지는 소리는 비와 매미뿐이다. 바람은 음높이가 있는 '휘잉' 소리를 가끔씩만 내서 빗소리와 헷갈리지 않게 한다.
    gust: 바람 크기, calm: 바람과 바람 사이 쉬는 시간(초), chime: 풍경, drip: 이슬 */
 const AIR = { rain1: { rain: .16, drops: 5 }, rain2: { rain: .3, drops: 9 }, rain3: { rain: .46, drops: 14, gust: .5, calm: 6 }, storm: { rain: .44, drops: 13, gust: .8, calm: 4 }, snow: { gust: .4, calm: 8 }, wind: { gust: 1, calm: 1.2 }, breeze: { gust: .3, calm: 11, chime: 1 }, fog: { gust: .25, calm: 12, drip: 1 }, birds: { birds: 1 }, cicada: { cicada: .12 }, cricket: { cricket: 1 } };
-export const AIRS = Object.keys(AIR);
 export function outdoors(ac, out) {
   return fieldAudio(ac, out, syntheticWeather(ac, out));
 }
@@ -131,7 +130,7 @@ function syntheticWeather(ac, out) {
 
 /* ---------- 틀고 멈추기 ---------- */
 let ac = null, tuneOut, airOut, I, sky, clock = 0, sleepy = 0;
-let want = { tune: false, vol: .5, list: [], last: '', box: '', air: '', airVol: .5, fire: false };
+let want = { tune: false, vol: .5, list: [], last: '', box: '', air: '', airVol: .5, fire: false, free: false };
 let played = 0, cur = null, step = 0, due = 0, file = null, fade = 0;
 /** 곡이 바뀌면 부른다 */
 export const Listen = { change() {} };
@@ -206,7 +205,7 @@ export function sound(next) {
   if (enabled && !wake()) return;
   if (want.tune && !finished && !want.list.some(s => s.id === cur?.id)) pick();
   if (!was.tune && want.tune && !cur?.path) { due = 0; const per = SONGS[cur?.id]?.steps ?? 8; step -= step % per; }
-  if (was.air !== want.air || was.fire !== want.fire || !clock) sky.set(want.air, want.fire);
+  if (was.air !== want.air || was.fire !== want.fire || was.free !== want.free || !clock) sky.set(want.air, want.fire, want.free);
   clock ||= setInterval(beat, 150);
 }
 function resumeClock() {

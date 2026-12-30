@@ -5,7 +5,14 @@ const scenes = {
   fog: [['fog', .31], ['breeze', .22]], breeze: [['breeze', .56]], birds: [['birds', .46], ['breeze', .34]],
   cicada: [['summer', .55]], cricket: [['cricket', .44]],
 };
-export const AIRS = Object.keys(scenes);
+/** 직접 고르는 소리: [이름, 겹칠 녹음과 크기] */
+export const PICKS = {
+  rain1: ['보슬비', [['rain1', .72]]], rain2: ['빗소리', [['rain2', .92]]], rain3: ['장대비', [['rain3', 1]]], storm: ['천둥비', [['storm', .68], ['rain3', .5]]],
+  breeze: ['산들바람', [['breeze', .7]]], wind: ['거센 바람', [['wind', .83]]], leaves: ['숲속', [['summer', .6]]], birds: ['새소리', [['birds', .55]]],
+  cricket: ['귀뚜라미', [['cricket', .5]]], drip: ['물방울', [['fog', .5]]], fire: ['모닥불', [['fire', .8]]],
+};
+/** 녹음을 열지 못했을 때 대신 쓸 합성음 */
+const stand = { leaves: 'breeze', drip: 'fog' };
 
 // 디코더별 MP3 앞뒤 여백을 떼고, 마지막 2.5초를 첫 부분과 겹쳐서 이어 준다.
 function seamless(ac, input) {
@@ -24,7 +31,8 @@ function seamless(ac, input) {
 
 export function fieldAudio(ac, out, fallback) {
   const active = new Map(), pending = new Map();
-  let kind = '', fire = false, thunderClip, lastThunder = -Infinity;
+  let kinds = [], free = false, fire = false, thunderClip, lastThunder = -Infinity, nextThunder = 0;
+  const layers = id => (free ? PICKS[id]?.[1] : scenes[id]) || [];
   let wanted = new Map();
   const missing = new Set();
   function retire(id) {
@@ -45,10 +53,9 @@ export function fieldAudio(ac, out, fallback) {
     active.set(id, { src, level });
   }
   function mix() {
-    const ready = (scenes[kind] || []).some(([id]) => active.has(id));
     // 파일을 못 열었을 때만 기존 합성음을 쓴다.
-    const failed = (scenes[kind] || []).every(([id]) => missing.has(id));
-    fallback.set(!ready && failed ? kind : '', fire && missing.has('fire'));
+    const failed = kinds.find(k => k !== 'fire' && layers(k).every(([id]) => missing.has(id))) ?? '';
+    fallback.set(stand[failed] ?? failed, fire && missing.has('fire'));
     for (const [id, item] of active) {
       if (wanted.has(id)) item.level.gain.setTargetAtTime(wanted.get(id), ac.currentTime, .65);
       else retire(id);
@@ -77,21 +84,29 @@ export function fieldAudio(ac, out, fallback) {
     }
   }
   return {
-    set(next, hearth) {
-      kind = next;
+    // picked면 next는 직접 고른 소리들('+'로 이음), 아니면 지금 날씨 하나
+    set(next, hearth, picked) {
+      free = !!picked;
+      kinds = next ? next.split('+') : [];
       missing.clear();
-      fire = !!(next && hearth);
-      wanted = new Map(scenes[next] || []);
-      if (fire) wanted.set('fire', .53);
-      if (next === 'storm') wanted.set('thunder', 0);
+      fire = free ? kinds.includes('fire') : !!(next && hearth);
+      wanted = new Map();
+      // 같은 녹음을 쓰는 소리가 겹치면 큰 쪽에 맞춘다
+      for (const k of kinds) for (const [id, v] of layers(k)) wanted.set(id, Math.max(v, wanted.get(id) ?? 0));
+      if (fire && !free) wanted.set('fire', .53);
+      if (kinds.includes('storm')) { wanted.set('thunder', 0); nextThunder = ac.currentTime + 6 + Math.random() * 8; }
       else thunderClip = null;
       for (const [id, ctrl] of pending) if (!wanted.has(id)) { ctrl.abort(); pending.delete(id); }
       mix();
       for (const id of wanted.keys()) request(id);
     },
-    tick(ahead, tune) { fallback.tick(ahead, tune); },
+    tick(ahead, tune) {
+      fallback.tick(ahead, tune);
+      // 직접 고른 천둥비는 창밖 번개와 상관없이 가끔 천둥이 친다
+      if (free && kinds.includes('storm') && ac.currentTime > nextThunder) { nextThunder = ac.currentTime + 18 + Math.random() * 30; this.thunder(); }
+    },
     thunder() {
-      if (kind !== 'storm' || ac.currentTime - lastThunder < 8) return;
+      if (!kinds.includes('storm') || ac.currentTime - lastThunder < 8) return;
       lastThunder = ac.currentTime;
       if (!thunderClip) return fallback.thunder();
       const src = ac.createBufferSource(), g = ac.createGain();
