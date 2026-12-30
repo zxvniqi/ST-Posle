@@ -2,7 +2,7 @@
    실리태번과 만나는 일(저장, 답변 감지, 편지 고르기)은 index.js가 Hook으로 넘겨준다.
    화면은 섀도 DOM 안에 있어서 테마 CSS와 서로 영향을 주지 않는다. */
 import { CITIES, SKY, weather, refresh } from './weather.js';
-import { SONGS, Listen, sound, skip, jump, seek, onward, progress, tempo, beatNow, playing, thunder } from './sound.js';
+import { SONGS, atEnd, Listen, sound, skip, jump, seek, onward, progress, tempo, beatNow, playing, thunder } from './sound.js';
 const css = await (await fetch(new URL('./room.css', import.meta.url))).text();
 const DEN = `<div class="den gone" id="den"><div>
   <canvas class="room" id="room" aria-label="펫의 방"></canvas>
@@ -1309,21 +1309,21 @@ const songList = () => { const all = allSongs(), list = all.filter(s => inList(s
 /** 방이나 창이 닫혀도 계속 듣는 중인지. away는 재생기를 직접 껐거나 아직 방에서 음악을 튼 적이 없을 때 */
 let away = true;
 /** 설정과 방의 모습에 맞춰 소리를 켜고 끈다. 방이 닫히면 '계속 듣기'일 때만 음악이 이어지고, 화면이 가려지면 멈춘다. */
-function hear() {
+function hear(restart = false) {
   heard = 0; const o = Hook.option, open = live() || S.test, on = open && !document.hidden, can = o('enabled') && BAG.use.music;
   if (open && o('bgm') && BAG.use.music) away = false; if (!open && !(o('keep') && can)) away = true;
   const rest = !open && !away; if (rest && !document.hidden && P.v) partner = P;
-  sound({ tune: !!((on || (rest && !document.hidden)) && o('bgm') && BAG.use.music), vol: +o('bgmVol'), list: songList(), last: o('last'), box: BAG.use.music, air: on && o('amb') ? airNow() : '', airVol: +o('ambVol'), fire: BAG.use.lamp === 'fire' });
+  sound({ tune: !!((on || (rest && !document.hidden)) && o('bgm') && BAG.use.music), vol: +o('bgmVol'), list: songList(), playlist: o('list'), restart: restart === true, last: o('last'), box: BAG.use.music, air: on && o('amb') ? airNow() : '', airVol: +o('ambVol'), fire: BAG.use.lamp === 'fire' });
   mini(rest);
 }
 document.addEventListener('visibilitychange', () => hear());
-Listen.change = s => { if (s) Hook.option('last', s.id); if (s?.path && !SONGS[s.id] && s.bpm === undefined) Hook.learn?.(s.id); const b = $('#tray .tune b'); if (b) b.textContent = s?.name ?? ''; keysAt = ''; if (S.win === 'songs') show(); };
+Listen.change = s => { if (s) Hook.option('last', s.id); if (s?.path && !SONGS[s.id] && s.bpm === undefined) Hook.learn?.(s.id); const b = $('#tray .tune b'); if (b) b.textContent = s?.name ?? ''; keysAt = ''; if (!s && $('#tray .tune')) tunes(); if (S.win === 'songs') show(); };
 Listen.broken = s => { if (live()) say('재생하지 못해 다음 곡으로 넘어가요', s.name, 3000); };
 /** 이전, 재생과 멈춤, 다음 버튼. 멈춰 있을 때 곡을 넘기면 켜면서 넘긴다. */
 function songKeys(then) {
-  const pic = d => `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="${d}"/></svg>`, on = Hook.option('bgm');
+  const pic = d => `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="${d}"/></svg>`, on = Hook.option('bgm') && !atEnd();
   const key = (d, label, onclick) => { const b = el('button', { className: 'back key', innerHTML: pic(d), title: label, onclick }); b.setAttribute('aria-label', label); return b; };
-  const play = v => { Hook.option('bgm', v); hear(); }, step = dir => { if (!on) play(true); skip(dir); then(); };
+  const play = v => { Hook.option('bgm', v); hear(v); }, step = dir => { if (!on) play(true); skip(dir); then(); };
   return [key('M18 6v12L9 12zM6 6v12', '이전 곡', () => step(-1)), key(on ? 'M8 6v12M16 6v12' : 'M8 5l11 7-11 7z', on ? '멈추기' : '재생', () => { play(!on); then(); }), key('M6 6v12l9-6zM18 6v12', '다음 곡', () => step(1))];
 }
 /** 방 아래에 여는 음악 줄: 곡 이름, 이전, 멈춤, 다음. 곡 이름을 누르면 플레이리스트가 열린다. */
@@ -1691,7 +1691,7 @@ const VIEWS = {
     const air = [flip('amb', '날씨 소리', on => { S.test = on; }), ...(Hook.option('amb') ? [slide('ambVol', '날씨 소리 크기')] : [])];
     return [el('div', { className: 'set' }, ...[['enabled', '답변을 기다리는 동안 펫 보기'], ['ask', '답변이 와도 내가 누를 때 열기']].map(row), colors, ...sky, ...music, ...air, el('div', { className: 'day' }, el('span', { textContent: '내 생일' }), el('span', {}, month, day)))];
   },
-  /** 위에서부터 차례로 나오고, 끝까지 가면 처음으로 돌아간다. 이름을 누르면 바로 틀고, 동그라미로 넣고 뺀다. */
+  /** 위에서부터 차례로 나오고, 마지막 곡에서 멈춘다. 이름을 누르면 바로 틀고, 동그라미로 넣고 뺀다. */
   songs() {
     const songs = allSongs(), mine = listNow(), now = playing()?.id, clock = s => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
     const start = id => { if (!BAG.use.music) BAG.use = { ...BAG.use, music: 'radio' }; if (!inList(id)) putSong(id, true); if (!live() && $('#mini').hidden) S.test = true; Hook.option('bgm', true); hear(); if (playing()?.id !== id) jump(id); if ($('#tray .tune')) tunes(); show(); };

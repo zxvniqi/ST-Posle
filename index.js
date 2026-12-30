@@ -1,5 +1,6 @@
 /* 답변 대기 펫: 답변을 기다리는 동안 답변 자리에 펫의 방을 보여 준다.
    이 파일은 실리태번과 이어지는 일을 맡는다. 방의 그림과 움직임은 room.js에 있다. */
+import { installPlaylists } from './library.js';
 import { bubbleFrom } from './bubble.js';
 import { Hook, denHost, winHost, miniHost, bind, newPet, purse, answered, begin, arrive, cancel, close, openAnswer, show, state } from './room.js';
 
@@ -26,6 +27,7 @@ function bag() {
   // 없어진 곰 스피커는 가방 턴테이블로 바꿔 준다
   if (mine.use.music === 'bear') mine.use.music = 'suitcase';
   if (mine.own.includes('music/bear')) mine.own = [...new Set(mine.own.map(k => (k === 'music/bear' ? 'music/suitcase' : k)))];
+  installPlaylists(mine);
   return mine;
 }
 /** 이 채팅의 펫. chatMetadata는 채팅을 바꾸면 새 객체가 되므로 늘 다시 읽는다. */

@@ -1,5 +1,7 @@
+import { recordings } from './library.js';
+import { fieldAudio } from './field.js';
 /* 배경음악과 날씨 소리. 기본 곡은 music 폴더의 파일, 직접 넣은 곡은 올린 파일을 <audio>로 튼다.
-   기본 곡 파일을 열 수 없으면 아래 악보로 대신 연주한다. 날씨 소리는 파일 없이 바로 만든다. 언제 소리를 낼지는 room.js의 hear()가 정한다. */
+   기본 곡 파일을 열 수 없으면 아래 악보로 대신 연주한다. 현장 녹음을 불러올 수 없을 때만 날씨 소리를 합성한다. 언제 소리를 낼지는 room.js의 hear()가 정한다. */
 
 /* ---------- 곡 ----------
    time은 파일 길이(초), pulse는 파일의 빠르기. 나머지는 악보: 한 칸이 8분음표. '-'는 이어서 소리 내기, '.'은 쉬기. A와 B를 여덟 마디씩 적는다. */
@@ -29,6 +31,7 @@ export const SONGS = {
     tune: ['A4 - C5 - - E5 - C5|D5 - - A4 - - F4 -|G4 - Bb4 - - D5 - F5|E5 - - C5 - - . .|A5 - G5 - - E5 - C5|D5 - F5 - - A5 - .|G5 - F5 - - D5 - Bb4|C5 - - - - E5 . .',
       'D5 - - F5 - - A5 -|G5 - - E5 - - C5 -|E5 - - C5 - - A4 -|F5 - - D5 - - . .|Bb4 - D5 - - F5 - G5|E5 - - Bb4 - - C5 -|A4 - - C5 - - F5 -|E5 - - - . . . .'] },
 };
+Object.assign(SONGS, recordings);
 const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, QUAL = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11] };
 const pitch = (n, sharp) => SEMI[n] + (sharp === '#' ? 1 : sharp === 'b' ? -1 : 0), hz = m => 440 * 2 ** ((m - 69) / 12);
 export const midi = s => { const [, n, a, o] = s.match(/^([A-G])([#b]?)(\d)$/); return pitch(n, a) + (+o + 1) * 12; };
@@ -87,6 +90,9 @@ export const lengthOf = song => (song.steps ?? 8) * 8 * FORM.length, stepOf = so
 const AIR = { rain1: { rain: .16, drops: 5 }, rain2: { rain: .3, drops: 9 }, rain3: { rain: .46, drops: 14, gust: .5, calm: 6 }, storm: { rain: .44, drops: 13, gust: .8, calm: 4 }, snow: { gust: .4, calm: 8 }, wind: { gust: 1, calm: 1.2 }, breeze: { gust: .3, calm: 11, chime: 1 }, fog: { gust: .25, calm: 12, drip: 1 }, birds: { birds: 1 }, cicada: { cicada: .12 }, cricket: { cricket: 1 } };
 export const AIRS = Object.keys(AIR);
 export function outdoors(ac, out) {
+  return fieldAudio(ac, out, syntheticWeather(ac, out));
+}
+function syntheticWeather(ac, out) {
   const bed = (type, freq, q) => { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseOf(ac); s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0; s.connect(f).connect(g).connect(out); s.start(0, Math.random() * 3); return { f, g }; };
   const rainLow = bed('bandpass', 700, .5), rainHigh = bed('bandpass', 3800, .4), cicada = bed('bandpass', 5200, 7);
   const lfo = (rate, depth, to) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = rate; g.gain.value = depth; o.connect(g).connect(to); o.start(); return g; };
@@ -126,7 +132,7 @@ export function outdoors(ac, out) {
 /* ---------- 틀고 멈추기 ---------- */
 let ac = null, tuneOut, airOut, I, sky, clock = 0, sleepy = 0;
 let want = { tune: false, vol: .5, list: [], last: '', box: '', air: '', airVol: .5, fire: false };
-let played = 0, cur = null, step = 0, due = 0, file = null, fade = 0, gapless = 0;
+let played = 0, cur = null, step = 0, due = 0, file = null, fade = 0;
 /** 곡이 바뀌면 부른다 */
 export const Listen = { change() {} };
 function wake() {
@@ -139,9 +145,20 @@ function wake() {
 }
 // 화면을 한 번도 누르지 않아 브라우저가 소리를 막았으면 다음에 누를 때 이어서 낸다
 addEventListener('pointerdown', () => { if (want.tune || want.air) { if (ac && ac.state !== 'running') ac.resume().catch(() => {}); if (want.tune && cur?.path && file?.paused) file.play().catch(() => {}); } }, { capture: true, passive: true });
+// 자동 재생은 마지막 곡에서 끝낸다. 사용자가 누른 이전/다음은 양 끝을 넘을 수 있다.
+let finished = false;
+export const atEnd = () => finished;
+function advance() {
+  const i = want.list.findIndex(s => s.id === cur?.id);
+  if (i >= 0 && i + 1 < want.list.length) return pick(1);
+  finished = true;
+  cur = null;
+  load();
+  Listen.change(null);
+}
 const curve = v => v * v;
 function pick(dir = 0) {
-  const { list } = want; if (!list.length) return void (cur = null); const i = list.findIndex(s => s.id === cur?.id);
+  const { list } = want; if (!list.length) { cur = null; load(); return; } const i = list.findIndex(s => s.id === cur?.id);
   // dir이 0이면 지난번에 듣던 곡의 다음부터
   const from = i < 0 ? list.findIndex(s => s.id === want.last) : i, go = dir || (list[from] ? 1 : 0);
   start(list[((Math.max(from, 0) + go) % list.length + list.length) % list.length]);
@@ -150,13 +167,13 @@ function pick(dir = 0) {
 const silent = new Set();
 const withFile = s => (SONGS[s.id] && !silent.has(s.id) ? { ...s, path: new URL(`./${SONGS[s.id].file}`, import.meta.url).href } : s);
 function start(song) {
-  cur = withFile(song); played = 0; step = cur.path ? 0 : startOf(SONGS[cur.id]); due = 0; load(); Listen.change(cur);
+  finished = false; cur = withFile(song); played = 0; step = cur.path ? 0 : startOf(SONGS[cur.id]); due = 0; load(); Listen.change(cur);
 }
 function load() {
   if (file) { file.pause(); file.removeAttribute('src'); file.load(); file = null; } if (!cur?.path) return;
-  const mine = file = new Audio(cur.path); mine.loop = want.list.length < 2; mine.volume = 0; fade = 0; mine.onended = () => mine === file && pick(1);
+  const mine = file = new Audio(cur.path); mine.loop = false; mine.volume = 0; fade = 0; mine.onended = () => mine === file && advance();
   // 파일이 없거나 못 여는 곡은 건너뛴다. 남은 곡이 모두 그러면 멈춘다
-  mine.onerror = () => { if (mine !== file) return; if (SONGS[cur.id]) { silent.add(cur.id); start({ id: cur.id, name: cur.name }); return; } Listen.broken?.(cur); if (++gapless < want.list.length) pick(1); }; mine.onplaying = () => { gapless = 0; };
+  mine.onerror = () => { if (mine !== file) return; if (SONGS[cur.id]?.tune) { silent.add(cur.id); start({ id: cur.id, name: cur.name }); return; } Listen.broken?.(cur); if (mine === file) advance(); };
 }
 function beat() {
   if (!ac) return; const now = ac.currentTime, playing = want.tune && cur, dt = .15;
@@ -164,27 +181,42 @@ function beat() {
   if (file) { fade = Math.max(0, Math.min(1, fade + (playing ? dt : -dt) / .7)); file.volume = Math.min(1, (SONGS[cur?.id] ? want.vol ** 1.2 : curve(want.vol)) * fade); if (playing && file.paused && !file.error && !file.ended) file.play().catch(() => {}); if (!playing && !fade && !file.paused) file.pause(); }
   if (playing && !cur.path && ac.state === 'running') {
     const song = SONGS[cur.id], len = stepOf(song); if (due < now) due = now + .08;
-    while (due < now + .7) { strike(I, song, step, due, len, want.box); if (['turntable', 'gramophone'].includes(want.box)) for (let i = 0; i < 3; i++) Math.random() < .5 && I.crackle(due + Math.random() * len); due += len; if (++step >= lengthOf(song)) { step = startOf(song); if (want.list.length > 1) { pick(1); break; } } }
+    while (due < now + .7) { strike(I, song, step, due, len, want.box); if (['turntable', 'gramophone'].includes(want.box)) for (let i = 0; i < 3; i++) Math.random() < .5 && I.crackle(due + Math.random() * len); due += len; if (++step >= lengthOf(song)) { advance(); break; } }
   }
-  if (playing && (cur.path ? file && !file.paused : ac.state === 'running')) played += dt;
+  if (playing && cur && (cur.path ? file && !file.paused : ac.state === 'running')) played += dt;
   if (want.air) sky.tick(.6, !!playing);
-  if (want.tune || want.air) sleepy = 0; else if ((sleepy += dt) > 1.6) { clearInterval(clock); clock = 0; file?.pause(); ac.suspend().catch(() => {}); }
+  if ((want.tune && !finished) || want.air) sleepy = 0; else if ((sleepy += dt) > 1.6) { clearInterval(clock); clock = 0; file?.pause(); ac.suspend().catch(() => {}); }
 }
 /** 지금 나야 할 소리를 알려 준다. 달라진 것만 바꾸고 부드럽게 이어 준다. */
 export function sound(next) {
-  const was = want; want = { ...want, ...next }; if (!want.tune && !want.air && !clock) return;
-  if ((want.tune || want.air) && !wake()) return;
-  if (want.tune && !want.list.some(s => s.id === cur?.id)) { gapless = 0; pick(); }
-  if (file) file.loop = want.list.length < 2;
+  const was = want;
+  const { restart, ...changes } = next;
+  want = { ...want, ...changes };
+  const switched = was.playlist != null && was.playlist !== want.playlist;
+  const edited = finished && (was.list.length !== want.list.length ||
+    want.list.some((song, i) => song.id !== was.list[i].id));
+  if (switched || edited || (finished && restart)) {
+    finished = false;
+    cur = null;
+    load();
+    want.last = '';
+  }
+  const enabled = (want.tune && !finished) || want.air;
+  if (!enabled && !clock) return;
+  if (enabled && !wake()) return;
+  if (want.tune && !finished && !want.list.some(s => s.id === cur?.id)) pick();
   if (!was.tune && want.tune && !cur?.path) { due = 0; const per = SONGS[cur?.id]?.steps ?? 8; step -= step % per; }
-  if (want.air && (was.air !== want.air || was.fire !== want.fire || !clock)) sky.set(want.air, want.fire);
+  if (was.air !== want.air || was.fire !== want.fire || !clock) sky.set(want.air, want.fire);
   clock ||= setInterval(beat, 150);
 }
-export const skip = dir => { gapless = 0; pick(dir); };
+function resumeClock() {
+  if (!clock && want.tune && wake()) clock = setInterval(beat, 150);
+}
+export const skip = dir => { resumeClock(); pick(dir); };
 /** 고른 곡을 처음부터 튼다 */
-export const jump = id => { const song = want.list.find(s => s.id === id); if (song) { gapless = 0; start(song); } };
+export const jump = id => { const song = want.list.find(s => s.id === id); if (song) { resumeClock(); start(song); } };
 /** 새 방에서는 듣던 곡을 되풀이하지 않고 다음 곡으로 간다. 방금 시작한 곡이면 이어서 듣는다. */
-export const onward = () => { if (!want.tune && cur && played > 15) pick(1); };
+export const onward = () => { if (!want.tune && cur && played > 15) advance(); };
 /** 지금 곡의 [흐른 시간, 전체 시간] 초 */
 export function progress() {
   if (!cur) return [0, 0]; if (cur.path) return [file?.currentTime || 0, Number.isFinite(file?.duration) ? file.duration : SONGS[cur.id]?.time ?? 0];
