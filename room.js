@@ -21,16 +21,19 @@ const DEN = `<div class="den gone" id="den"><div>
   <div class="paper" id="record" hidden></div>
   <div class="paper" id="paper" hidden><p></p><small></small><div><button data-do="keep">간직하기</button><button data-do="fold">그냥 접기</button></div></div>
 </div></div>`;
+/** 플레이리스트 아이콘 */
+const LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h15M4 11.5h8M4 17h6"/><path d="M17.5 17.5v-7l3.5 1.2"/><circle cx="15.6" cy="17.6" r="1.9"/></svg>';
 const WIN = `<div class="veil" id="veil" hidden></div>
 <section class="win" id="win" role="dialog" aria-label="펫" hidden>
-  <div class="head" id="head"><button data-tab="dex">도감</button><button data-tab="shop">가게</button><button data-tab="closet">옷장</button><button data-tab="box">편지함</button><span class="coins" id="coins"></span><button class="x gear" data-tab="set" title="설정" aria-label="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.18-2.8l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9.9 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="x" data-tab="" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <div class="head" id="head"><button data-tab="dex">도감</button><button data-tab="shop">가게</button><button data-tab="closet">옷장</button><button data-tab="box">편지함</button><span class="coins" id="coins"></span><button class="x list-tab" data-tab="songs" title="플레이리스트" aria-label="플레이리스트">${LIST}</button><button class="x gear" data-tab="set" title="설정" aria-label="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.18-2.8l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9.9 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="x" data-tab="" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
   <div class="body" id="body"></div>
 </section>`;
 /** 방이 닫힌 뒤에도 음악을 들을 때 화면에 뜨는 재생기 */
 const MINI = `<div class="mini" id="mini" role="group" aria-label="음악 재생" hidden>
   <canvas id="dancer" width="64" height="44"></canvas><div id="grab" role="button" aria-label="재생바 접기와 펼치기"></div>
-  <div class="deck"><div class="song"><button id="title" title="플레이리스트"></button><button id="off" title="음악 끄기" aria-label="음악 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <div class="deck"><div class="song"><button id="title" title="곡 보기"></button><button id="pick" title="플레이리스트 고르기" aria-label="플레이리스트 고르기">${LIST}</button><button id="off" title="음악 끄기" aria-label="음악 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
   <input id="seek" type="range" min="0" max="1000" value="0" aria-label="재생 위치"><div class="keys" id="keys"></div></div>
+  <div class="lists" id="lists" hidden></div>
 </div>`;
 function shell(className, html) {
   const host = document.createElement('div'); host.className = className;
@@ -1295,8 +1298,8 @@ function airNow() {
 const listNow = () => (Hook.option('lists') || []).find(l => l.id === Hook.option('list')) ?? null;
 const editList = change => Hook.option('lists', Hook.option('lists').map(l => (l.id === Hook.option('list') ? { ...l, ...change(l) } : l)));
 /** 기본 곡과 직접 넣은 곡. 지금 고른 플레이리스트에 넣은 곡이 차례대로 앞에 온다. */
-function allSongs() {
-  const by = ids => { const at = new Map((ids || []).map((id, i) => [id, i])); return (a, b) => (at.get(a.id) ?? 999) - (at.get(b.id) ?? 999); }, mine = listNow();
+function allSongs(mine = listNow()) {
+  const by = ids => { const at = new Map((ids || []).map((id, i) => [id, i])); return (a, b) => (at.get(a.id) ?? 999) - (at.get(b.id) ?? 999); };
   const all = [...Object.entries(SONGS).map(([id, s]) => ({ id, name: s.name })), ...(Hook.option('songs') || [])].sort(by(Hook.option('order'))); return mine ? all.sort(by(mine.ids)) : all;
 }
 const inList = id => { const mine = listNow(); return mine ? mine.ids.includes(id) : !(Hook.option('off') || []).includes(id); };
@@ -1305,7 +1308,17 @@ function putSong(id, on) {
   if (listNow()) return editList(l => ({ ids: on ? [...l.ids.filter(x => x !== id), id] : l.ids.filter(x => x !== id) }));
   const off = (Hook.option('off') || []).filter(x => x !== id); Hook.option('off', on ? off : [...off, id]);
 }
+/** 재생바와 방에서 플레이리스트를 고르면 바로 튼다. 빈 플레이리스트는 곡을 넣는 창을 연다. */
+function playList(id) {
+  Hook.option('list', id); if (listNow() && !listNow().ids.length) { picking = true; return show('songs'); }
+  Hook.option('bgm', true); hear(true); if ($('#tray .tune')) tunes(); if (S.win === 'songs') show();
+}
+/** 플레이리스트마다 [id, 이름, 곡 수] */
+const listRows = () => [['', '전체', allSongs(null).filter(s => !(Hook.option('off') || []).includes(s.id)).length], ...(Hook.option('lists') || []).map(l => [l.id, l.name, l.ids.length])];
 const songList = () => { const all = allSongs(), list = all.filter(s => inList(s.id)); return list.length ? list : all; };
+/** 지금 소리를 내는 플레이리스트. 아직 곡이 없는 목록을 고르면 듣던 곡을 그대로 이어서 튼다. */
+let heardList = null;
+const listHeard = () => { const l = listNow(); if (heardList === null || !l || l.ids.length) heardList = l?.id ?? ''; return heardList; };
 /** 방이나 창이 닫혀도 계속 듣는 중인지. away는 재생기를 직접 껐거나 아직 방에서 음악을 튼 적이 없을 때 */
 let away = true;
 /** 설정과 방의 모습에 맞춰 소리를 켜고 끈다. 방이 닫히면 '계속 듣기'일 때만 음악이 이어지고, 화면이 가려지면 멈춘다. */
@@ -1313,7 +1326,7 @@ function hear(restart = false) {
   heard = 0; const o = Hook.option, open = live() || S.test, on = open && !document.hidden, can = o('enabled') && BAG.use.music;
   if (open && o('bgm') && BAG.use.music) away = false; if (!open && !(o('keep') && can)) away = true;
   const rest = !open && !away; if (rest && !document.hidden && P.v) partner = P;
-  sound({ tune: !!((on || (rest && !document.hidden)) && o('bgm') && BAG.use.music), vol: +o('bgmVol'), list: songList(), playlist: o('list'), restart: restart === true, last: o('last'), box: BAG.use.music, air: on && o('amb') ? airNow() : '', airVol: +o('ambVol'), fire: BAG.use.lamp === 'fire' });
+  sound({ tune: !!((on || (rest && !document.hidden)) && o('bgm') && BAG.use.music), vol: +o('bgmVol'), list: songList(), playlist: listHeard(), restart: restart === true, last: o('last'), box: BAG.use.music, air: on && o('amb') ? airNow() : '', airVol: +o('ambVol'), fire: BAG.use.lamp === 'fire' });
   mini(rest);
 }
 document.addEventListener('visibilitychange', () => hear());
@@ -1328,9 +1341,16 @@ function songKeys(then) {
 }
 /** 방 아래에 여는 음악 줄: 곡 이름, 이전, 멈춤, 다음. 곡 이름을 누르면 플레이리스트가 열린다. */
 function tunes() {
-  const back = el('button', { className: 'back', onclick: () => tray(false), innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>' }); back.setAttribute('aria-label', '돌아가기');
+  const back = el('button', { className: 'back', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>' }); back.onclick = () => tray(false); back.setAttribute('aria-label', '돌아가기');
   $('#shelf').classList.add('feeding');
-  $('#tray').replaceChildren(back, el('button', { className: 'tune', title: '플레이리스트', onclick: () => show('songs') }, el('b', { textContent: playing()?.name ?? '멈춤' }), el('span', { textContent: listNow()?.name ?? PLAYERS[BAG.use.music]?.[0] ?? '' })), ...songKeys(tunes));
+  $('#tray').replaceChildren(back, el('button', { className: 'tune', title: '플레이리스트', onclick: () => show('songs') }, el('b', { textContent: playing()?.name ?? '멈춤' }), el('span', { textContent: listNow()?.name ?? PLAYERS[BAG.use.music]?.[0] ?? '' })), listButton(), ...songKeys(tunes));
+}
+/** 방 아래 줄에서 플레이리스트 고르기 */
+function listButton() {
+  const b = el('button', { className: 'back key', innerHTML: LIST, title: '플레이리스트 고르기', onclick: () => {
+    const back = $('#tray .back'); back.onclick = tunes;
+    $('#tray').replaceChildren(back, el('div', { className: 'slots tune' }, ...listRows().map(([id, name]) => { const s = el('button', { textContent: name, onclick: () => playList(id) }); s.setAttribute('aria-pressed', String(id === (listNow()?.id ?? ''))); return s; })));
+  } }); b.setAttribute('aria-label', '플레이리스트 고르기'); return b;
 }
 
 /* ---------- 재생기 ----------
@@ -1338,7 +1358,7 @@ function tunes() {
 let partner = null, keysAt = '', dancing = false, notes = [], beatAt = 0, lastDance = 0, nudge = null, seeking = false;
 const NOTE = [['.KK', '.K.', '.K.', 'KK.', 'KK.'], ['.KKKK', '.K..K', '.K..K', 'KK.KK', 'KK.KK']], NOTE_COLORS = ['#ef8fa3', '#8fb8ea', '#f2b95c', '#9ccb8c', '#b79be0'];
 function mini(on) {
-  const box = $('#mini'); if (on === !box.hidden) return; if (!on) { box.hidden = true; return; }
+  const box = $('#mini'); if (on === !box.hidden) return; if (!on) { box.hidden = true; listMenu(false); return; }
   theme(); box.hidden = false; box.classList.toggle('folded', !!Hook.option('fold')); cover(); keysAt = ''; notes = []; $('#title').textContent = playing()?.name ?? ''; $('#keys').replaceChildren(...songKeys(() => { keysAt = ''; })); spot(); if (!dancing) { dancing = true; lastDance = performance.now(); requestAnimationFrame(dance); }
 }
 /** 재생기를 화면 안에 놓는다. 처음에는 입력창 위 오른쪽 */
@@ -1352,7 +1372,7 @@ function cover() { const at = Hook.option('cover'), deck = $('.deck'); deck.clas
 /** 펫을 누르면 접히고 다시 누르면 펼쳐진다. 접으면 펫만 남고, 펫은 있던 자리에 그대로 둔다. */
 function foldMini(on) {
   // 떠오르는 동작 중에 눌러도 밀리지 않게, 보이는 위치가 아니라 놓인 자리로 잰다
-  const box = $('#mini'), pet = $('#dancer'), all = miniHost.getBoundingClientRect(), x = box.offsetLeft + pet.offsetLeft, y = box.offsetTop + pet.offsetTop; Hook.option('fold', on); box.classList.toggle('folded', on);
+  const box = $('#mini'), pet = $('#dancer'), all = miniHost.getBoundingClientRect(), x = box.offsetLeft + pet.offsetLeft, y = box.offsetTop + pet.offsetTop; Hook.option('fold', on); listMenu(false); box.classList.toggle('folded', on);
   const at = [(x - pet.offsetLeft) / Math.max(1, all.width - box.offsetWidth), (y - pet.offsetTop) / Math.max(1, all.height - box.offsetHeight)].map(v => Math.max(0, Math.min(1, v)));
   Hook.option('miniAt', at); spot(at); Hook.flush();
 }
@@ -1377,6 +1397,15 @@ function drawDancer(q, on, dt, landed) {
 }
 $('#off').onclick = () => { away = true; hear(); };
 $('#title').onclick = () => show('songs');
+/** 재생바 위로 플레이리스트를 펼친다. 위가 좁으면 아래로 */
+function listMenu(open) {
+  const box = $('#lists'); box.hidden = !open; $('#pick').setAttribute('aria-expanded', String(open)); if (!open) return;
+  box.replaceChildren(...listRows().map(([id, name, n]) => { const b = el('button', { onclick: () => { listMenu(false); playList(id); } }, el('span', { textContent: name }), el('small', { textContent: n })); b.setAttribute('aria-pressed', String(id === (listNow()?.id ?? ''))); return b; }));
+  const all = miniHost.getBoundingClientRect(), deck = $('.deck').getBoundingClientRect(), up = deck.top - all.top - 10, down = all.bottom - deck.bottom - 10, above = up > 150 || up > down;
+  box.style.maxHeight = `${Math.min(216, above ? up : down)}px`; box.style.bottom = above ? `${deck.height + 6}px` : 'auto'; box.style.top = above ? 'auto' : 'calc(100% + 6px)'; box.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
+}
+$('#pick').onclick = () => listMenu($('#lists').hidden);
+addEventListener('pointerdown', e => { if (!$('#lists').hidden && !e.composedPath().some(x => x === $('#lists') || x === $('#pick'))) listMenu(false); }, true);
 $('#seek').oninput = e => { seeking = true; e.target.style.setProperty('--v', `${e.target.value / 10}%`); };
 $('#seek').onchange = e => { seeking = false; seek(e.target.value / 1000); };
 $('#grab').onpointerdown = e => { const q = $('#mini').getBoundingClientRect(); nudge = { x: e.clientX - q.x, y: e.clientY - q.y, from: [e.clientX, e.clientY], moved: false }; try { e.target.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ } };
@@ -1666,6 +1695,8 @@ const placed = (slot, id) => { if (slot === 'music') { Hook.option('bgm', !!id);
 let dropping = '', adding = false, fetching = false;
 /** 플레이리스트 이름을 쓰는 중: 'new'는 새로 만들기, 'name'은 이름 바꾸기 */
 let titling = '';
+/** 플레이리스트에 넣을 곡을 고르는 중인지 */
+let picking = false;
 /** 재생바 배경 고르기 */
 function backdrop() {
   const at = Hook.option('cover'), done = () => { fetching = false; cover(); if (S.win === 'set') show(); };
@@ -1693,13 +1724,14 @@ const VIEWS = {
   },
   /** 위에서부터 차례로 나오고, 마지막 곡에서 멈춘다. 이름을 누르면 바로 틀고, 동그라미로 넣고 뺀다. */
   songs() {
-    const songs = allSongs(), mine = listNow(), now = playing()?.id, clock = s => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
+    // 플레이리스트에는 넣은 곡만 보인다. 곡을 고를 때는 모든 곡이 늘 같은 순서로 보인다
+    const mine = listNow(), choose = mine && picking, songs = mine && !choose ? allSongs().filter(s => inList(s.id)) : allSongs(null), now = playing()?.id, clock = s => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
     const start = id => { if (!BAG.use.music) BAG.use = { ...BAG.use, music: 'radio' }; if (!inList(id)) putSong(id, true); if (!live() && $('#mini').hidden) S.test = true; Hook.option('bgm', true); hear(); if (playing()?.id !== id) jump(id); if ($('#tray .tune')) tunes(); show(); };
     const line = s => {
       const song = SONGS[s.id], on = inList(s.id), li = el('div', { className: `line${on ? '' : ' out'}${s.id === now ? ' now' : ''}` }); li.dataset.id = s.id;
       if (dropping === s.id) { li.append(el('b', { textContent: '지울까요?' }), el('button', { className: 'say2', textContent: '지우기', onclick: () => { dropping = ''; Hook.option('off', (Hook.option('off') || []).filter(x => x !== s.id)); Hook.option('lists', (Hook.option('lists') || []).map(l => ({ ...l, ids: l.ids.filter(x => x !== s.id) }))); Hook.dropSong(s.id).then(() => { hear(); if (S.win === 'songs') show(); }); } }), el('button', { className: 'say2', textContent: '취소', onclick: () => { dropping = ''; show(); } })); return li; }
-      const check = el('button', { className: 'check', onclick: () => { if (on && songs.filter(q => inList(q.id)).length < 2) return; putSong(s.id, !on); hear(); show(); } }); check.setAttribute('role', 'checkbox'); check.setAttribute('aria-checked', String(on)); check.setAttribute('aria-label', `${s.name} 넣기`);
-      const name = el('button', { className: 'name', onclick: () => start(s.id) }, el('span', { textContent: s.name }), el('small', { textContent: song ? clock(song.time) : '' }));
+      const check = el('button', { className: 'check', onclick: () => { if (!mine && on && songs.filter(q => inList(q.id)).length < 2) return; putSong(s.id, !on); hear(); show(); } }); check.setAttribute('role', 'checkbox'); check.setAttribute('aria-checked', String(on)); check.setAttribute('aria-label', `${s.name} 넣기`);
+      const name = el('button', { className: 'name', onclick: () => (choose ? check.click() : start(s.id)) }, el('span', { textContent: s.name }), el('small', { textContent: song ? clock(song.time) : '' }));
       const grip = el('span', { className: 'grip', title: '끌어서 순서 바꾸기', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9h12M6 15h12"/></svg>' });
       grip.onpointerdown = e => { e.preventDefault(); try { grip.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ } li.classList.add('held'); };
       grip.onpointermove = e => {
@@ -1707,13 +1739,15 @@ const VIEWS = {
         const next = [...box.querySelectorAll('.line')].filter(x => x !== li).find(x => { const q = x.getBoundingClientRect(); return e.clientY < q.y + q.height / 2; }); if (next !== li.nextElementSibling) box.insertBefore(li, next ?? null);
         if (e.clientY > body.bottom - 24) $('#body').scrollTop += 6; else if (e.clientY < body.top + 24) $('#body').scrollTop -= 6;
       };
-      grip.onpointerup = grip.onpointercancel = () => { if (!li.classList.contains('held')) return; li.classList.remove('held'); const ids = [...li.parentElement.querySelectorAll('.line')].map(x => x.dataset.id); if (mine) editList(() => ({ ids: ids.filter(inList) })); else Hook.option('order', ids); hear(); show(); };
-      li.append(check, name); if (s.path && !mine) { const x = el('button', { className: 'del', textContent: '×', onclick: () => { dropping = s.id; show(); } }); x.setAttribute('aria-label', `${s.name} 지우기`); li.append(x); } if (!mine || on) li.append(grip); return li;
+      grip.onpointerup = grip.onpointercancel = () => { if (!li.classList.contains('held')) return; li.classList.remove('held'); const ids = [...li.parentElement.querySelectorAll('.line')].map(x => x.dataset.id); if (mine) editList(() => ({ ids })); else Hook.option('order', ids); hear(); show(); };
+      const drop = (label, onclick) => { const x = el('button', { className: 'del', textContent: '×', onclick }); x.setAttribute('aria-label', label); return x; };
+      if (choose) li.append(check, name); else if (mine) li.append(name, drop(`${s.name} 빼기`, () => { putSong(s.id, false); hear(); show(); }), grip);
+      else li.append(check, name, ...(s.path ? [drop(`${s.name} 지우기`, () => { dropping = s.id; show(); })] : []), grip); return li;
     };
     const pickFile = el('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.ogg,.wav,.flac,.aac,.opus', multiple: true, hidden: true, onchange: async () => { if (!pickFile.files.length) return; adding = true; const files = [...pickFile.files]; show(); const had = new Set(allSongs().map(s => s.id)); try { await Hook.addSongs(files); } finally { adding = false; if (listNow()) for (const s of allSongs()) if (!had.has(s.id)) putSong(s.id, true); hear(); if (S.win === 'songs') show(); } } });
     // 위쪽 줄에서 플레이리스트를 고르면 바로 그 목록으로 이어서 튼다
-    const use = id => { titling = dropping = ''; Hook.option('list', id); hear(); if ($('#tray .tune')) tunes(); show(); }, chip = (id, name) => { const b = el('button', { textContent: name, onclick: () => use(id) }); b.setAttribute('aria-pressed', String((mine?.id ?? '') === id)); return b; };
-    const chips = el('div', { className: 'stay' }, el('div', { className: 'slots' }, chip('', '전체'), ...(Hook.option('lists') || []).map(l => chip(l.id, l.name)), el('button', { className: 'new', textContent: '+ 새로 만들기', onclick: () => { titling = 'new'; dropping = ''; show(); } })));
+    const use = id => { titling = dropping = ''; Hook.option('list', id); picking = !!listNow() && !listNow().ids.length; hear(); if ($('#tray .tune')) tunes(); show(); }, chip = (id, name) => { const b = el('button', { textContent: name, onclick: () => use(id) }); b.setAttribute('aria-pressed', String((mine?.id ?? '') === id)); return b; };
+    const chips = el('div', { className: 'stay' }, el('div', { className: 'slots' }, chip('', '전체'), ...(Hook.option('lists') || []).map(l => chip(l.id, l.name)), el('button', { className: 'new', textContent: '+ 새로 만들기', onclick: () => { titling = 'new'; dropping = ''; picking = false; show(); } })));
     if (titling) {
       const box = el('input', { maxLength: 12, placeholder: '플레이리스트 이름', autocomplete: 'off', value: titling === 'name' ? mine?.name ?? '' : '' }), close = () => { titling = ''; show(); };
       const save = () => { const name = box.value.trim(); if (!name) return close(); if (titling === 'name') { editList(() => ({ name })); return close(); } const id = `l${Date.now().toString(36)}`; Hook.option('lists', [...(Hook.option('lists') || []), { id, name, ids: [] }]); use(id); };
@@ -1722,8 +1756,9 @@ const VIEWS = {
     }
     const add = el('button', { textContent: adding ? '올리는 중' : '+ 내 음악', disabled: adding, onclick: () => pickFile.click() }), foot = el('div', { className: 'foot' });
     if (mine && dropping === mine.id) foot.append(el('span', { textContent: '플레이리스트를 지울까요?' }), el('button', { textContent: '지우기', onclick: () => { Hook.option('lists', Hook.option('lists').filter(l => l.id !== mine.id)); use(''); } }), el('button', { textContent: '취소', onclick: () => { dropping = ''; show(); } }));
-    else { foot.append(add); if (mine) foot.append(el('button', { textContent: '이름 바꾸기', onclick: () => { titling = 'name'; show(); } }), el('button', { textContent: '지우기', onclick: () => { dropping = mine.id; titling = ''; show(); } })); }
-    return [chips, el('div', { className: 'list' }, ...songs.map(line)), pickFile, foot];
+    else if (choose) foot.append(add, el('button', { className: 'done', textContent: '완료', onclick: () => { picking = false; show(); } }));
+    else { foot.append(mine ? el('button', { textContent: '+ 곡 넣기', onclick: () => { picking = true; titling = ''; show(); } }) : add); if (mine) foot.append(el('button', { textContent: '이름 바꾸기', onclick: () => { titling = 'name'; show(); } }), el('button', { textContent: '지우기', onclick: () => { dropping = mine.id; titling = ''; show(); } })); }
+    return [chips, el('div', { className: `list${mine && !choose ? ' mine' : ''}` }, ...(songs.length ? songs.map(line) : [el('div', { className: 'empty', textContent: '아직 넣은 곡이 없어요' })])), pickFile, foot];
   },
   dex() {
     look ??= S.stage && !S.secret ? S.id : Object.keys(PET).find(met) ?? '고양이/cheese';
@@ -1770,7 +1805,7 @@ export function show(tab = S.win) {
   if (S.win && !tab) Hook.flush();
   // 플레이리스트에서는 방이 없어도 고른 곡을 들어 볼 수 있다
   if (!['set', 'songs'].includes(tab) && S.test) { S.test = false; setTimeout(hear, 0); }
-  if (tab !== 'songs') titling = '';
+  if (tab !== 'songs') { titling = dropping = ''; picking = false; }
   S.win = tab; if (tab) theme(); $('#win').hidden = $('#veil').hidden = !tab;
   if (tab) {
     $('#coins').hidden = !P.made; $('#coins').replaceChildren(picture('coin'), String(BAG.coins));
