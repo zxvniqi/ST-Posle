@@ -46,9 +46,23 @@ function shell(className, html) {
 export const denHost = shell('waitingpet_den', DEN), winHost = shell('waitingpet_win', WIN), miniHost = shell('waitingpet_mini', MINI);
 const $ = q => denHost.shadowRoot.querySelector(q) ?? winHost.shadowRoot.querySelector(q) ?? miniHost.shadowRoot.querySelector(q);
 
+/* ---------- 전환 ----------
+   나타나고 바뀌고 사라질 때의 짧은 움직임. 기기에서 움직임 줄이기를 켜 두면 바로 바뀐다. */
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), leaving = new Map();
+/** 방금 나타난 것을 from 모습에서 제 모습으로 옮긴다. */
+function enter(node, from, ms = 200) { stay(node); if (!calm.matches) node.animate([from, {}], { duration: ms, easing: 'cubic-bezier(.2, .8, .3, 1)' }); }
+/** to 모습으로 사라지게 한 뒤 done을 부른다. 사라지는 동안에는 눌리지 않는다. */
+function leave(node, to, ms, done) {
+  stay(node); if (calm.matches) return done();
+  node.inert = true; const anim = node.animate([{}, to], { duration: ms, easing: 'ease-in', fill: 'forwards' });
+  leaving.set(node, { anim, timer: setTimeout(() => { done(); stay(node); }, ms) });
+}
+/** 사라지던 것을 멈추고 제 모습으로 돌린다. */
+function stay(node) { const now = leaving.get(node); if (!now) return; clearTimeout(now.timer); now.anim.cancel(); node.inert = false; leaving.delete(node); }
+
 /* ---------- 상태 ---------- */
 /** index.js가 채워 넣는다. */
-export const Hook = { flush() {}, letter: () => null, record: () => ({}), visit() {}, release() {}, gone() {}, chatOpen: () => false, colors: () => ({}), ask: () => true, option: () => true, addSongs: async () => {}, dropSong: async () => {}, setCover: async () => {} };
+export const Hook = { flush() {}, letter: () => null, record: () => ({}), visit() {}, release() {}, part() {}, gone() {}, chatOpen: () => false, colors: () => ({}), ask: () => true, option: () => true, addSongs: async () => {}, dropSong: async () => {}, setCover: async () => {} };
 /** 아직 펫이 없는 채팅에서 쓰는 빈 자리 */
 const NOBODY = () => ({ id: '고양이/cheese', stage: 0, grown: 0, secret: true, crack: 0, name: '', wear: ['', '', '', '', ''], crave: '', coins: 0, food: {}, flu: 0, water: 0 });
 /** 새 채팅에서 가지고 시작하는 코인과 간식 */
@@ -135,16 +149,12 @@ const ROOMS = {
   rabbit: { wall: '#f8dfe0', line: '#f3d2d4', board: '#fff7f5', floor: '#d8b08c', seam: '#c49a75', rug: '#9fc48e', rug2: '#c6dfb5', cloth: '#f0b26a', cloth2: '#d99a52' },
   dragon: { wall: '#e3e2c9', line: '#d9d7b8', board: '#fbfaec', floor: '#b88e6e', seam: '#a37a5b', rug: '#cf7460', rug2: '#eba58c', cloth: '#6f9c86', cloth2: '#5a8571' },
   shroom: { wall: '#d5e0cc', line: '#c8d6bd', board: '#f6faee', floor: '#a98766', seam: '#957454', rug: '#c9a86a', rug2: '#e6cd97', cloth: '#c97b6d', cloth2: '#b06558' },
-  egg: { wall: '#efe4d6', line: '#e8d9c7', board: '#fffaf2', floor: '#c9a385', seam: '#b68f71', rug: '#c7a9b5', rug2: '#e2ccd3', cloth: '#a9b6cf', cloth2: '#93a1bd' },
+  egg: { wall: '#efe4d6', line: '#e8d9c7', board: '#fffaf2', floor: '#c9a385', seam: '#b68f71', rug: '#c7a9b5', rug2: '#e2ccd3', cloth: '#e0a3ae', cloth2: '#cc8997' },
 };
 /** 알일 때는 방 색으로 정체가 드러나지 않게 따로 둔다. */
-function roomOf() {
-  const r = { ...ROOMS[S.stage && !(hatch && !hatch.shown) ? ROOM[groupOf()] : 'egg'] };
-  return r;
-}
+const roomOf = () => ROOMS[S.stage && !(hatch && !hatch.shown) ? ROOM[groupOf()] : 'egg'];
 /* ---------- 바깥 날씨: 기기의 실제 날짜와 시각을 따른다 ---------- */
 const mixc = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
-const SEASONS = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
 const seasonOf = d => ['winter', 'spring', 'summer', 'autumn'][Math.floor(((d.getMonth() + 1) % 12) / 3)];
 /** 그날 해가 뜨고 지는 시각(분). 서울 기준. */
 function sunOf(d) {
@@ -333,8 +343,14 @@ function rugOf(f, half = 42, tall = 8) { const m = Math.min(half, Math.round(W *
 function matOf(f, half = 38, tall = 8) { const m = Math.min(half, Math.round(W * .31)); for (let y = -tall; y <= tall; y++) { const s = Math.round(y / 4); for (let x = -m; x <= m; x++) px(W / 2 + x + (x / m) * s, FEET + y, 2, 1, f(x, y, m, tall)); if (y % 2 === 0) for (const k of [-1, 1]) px(W / 2 + k * (m + s + 2) - (k < 0 ? 1 : 0), FEET + y, 3, 1, '#fff6ea'); } }
 const oval = (u, v, x, y, a, b) => ((u - x) / a) ** 2 + ((v - y) / b) ** 2 < 1;
 const CUR = { x: 10, r: 46, y: 3, h: 34 };
-/** 창 양옆에 늘어진 커튼 두 장. paint(i, j, 왼쪽인지)가 칸마다 색을 준다. */
-function panels(paint, w = 8, h = CUR.h) { for (const side of [0, 1]) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const col = paint(i, j, side); col && lx(side ? CUR.r + 7 - i : CUR.x + i, CUR.y + j, 1, 1, col); } }
+/** 창 양옆에 늘어진 커튼 두 장. paint(i, j)가 칸마다 색을 준다. 하늘이 커튼과 비슷한 색일 때도 묻히지 않게 안쪽 끝에 그늘을 둔다. */
+function panels(paint, w = 8, h = CUR.h) {
+  for (const side of [0, 1]) for (let j = 0; j < h; j++) {
+    const at = i => (side ? CUR.r + 7 - i : CUR.x + i); let end = -1;
+    for (let i = 0; i < w; i++) { const col = paint(i, j); if (col) { lx(at(i), CUR.y + j, 1, 1, col); end = i; } }
+    if (end >= 0) px(at(end + 1), CUR.y + j, 1, 1, 'rgba(62, 40, 58, .3)');
+  }
+}
 const DECO = {
   wall: { name: '벽지', items: {
     '': ['줄무늬', 0, r => { wallOf(r.wall); for (let x = 4; x < W; x += 12) px(x, 0, 4, FLOOR, r.line); }],
@@ -547,7 +563,8 @@ function drawFront() {
 /** 다른 크기의 화면에 방을 한 장 그린다. */
 function roomShot(w, use, front = true) {
   const s = document.createElement('canvas'), keep = [c, W, trial]; s.width = w; s.height = H; c = s.getContext('2d'); W = w; trial = use;
-  drawRoom(time); if (front) { drawLight(); drawFront(); } [c, W, trial] = keep; return s;
+  try { drawRoom(time); if (front) { drawLight(); drawFront(); } } finally { [c, W, trial] = keep; }
+  return s;
 }
 const LAMPS = { fire: [163, 32, 36, 32], candle: [174, 28, 26, 34], lava: [174, 22, 26, 40], chandelier: [62, 0, 29, 22], projector: [174, 32, 26, 30] };
 const CROP = { wall: [58, 3, 24, 18], floor: [60, 54, 32, 24], curtain: [6, 0, 52, 44], rug: [54, 63, 92, 21], hang: [94, 7, 26, 28], top: [56, 0, 44, 16], lamp: [174, 21, 26, 41], bed: [1, 42, 41, 34] };
@@ -1025,10 +1042,10 @@ function portrait(id, stage, w, h, wear = '') {
 }
 /* 이름은 알에서 처음 나왔을 때 한 번 짓는다. 비워 두면 종 이름을 쓴다. */
 const nameOf = id => (id === P.id && P.name) || PET[id].name;
-function askName() { naming = true; $('#say').classList.remove('on'); $('#call').value = P.name; $('#naming').hidden = false; }
+function askName() { naming = true; $('#say').classList.remove('on'); $('#call').value = P.name; $('#naming').hidden = false; enter($('#naming'), { opacity: 0, transform: 'translate(-50%, 7px)' }); }
 function saveName() {
-  if ($('#naming').hidden) return;
-  P.name = $('#call').value.trim(); P.named = true; $('#call').blur(); $('#naming').hidden = true; naming = false; sync();
+  if (!naming || $('#naming').hidden) return;
+  P.name = $('#call').value.trim(); P.named = true; $('#call').blur(); naming = false; leave($('#naming'), { opacity: 0, transform: 'translate(-50%, -7px)' }, 150, () => { $('#naming').hidden = true; }); sync();
   if (!live()) return void setTimeout(fold, 500);
   go('happy', { mood: 'happy', next: 1.4 }); puff(3);
 }
@@ -1342,24 +1359,25 @@ function songKeys(then) {
 /** 방 아래에 여는 음악 줄: 곡 이름, 이전, 멈춤, 다음. 곡 이름을 누르면 플레이리스트가 열린다. */
 function tunes() {
   const back = el('button', { className: 'back', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>' }); back.onclick = () => tray(false); back.setAttribute('aria-label', '돌아가기');
-  $('#shelf').classList.add('feeding');
+  $('#shelf').classList.add('feeding'); turn('tune');
   $('#tray').replaceChildren(back, el('button', { className: 'tune', title: '플레이리스트', onclick: () => show('songs') }, el('b', { textContent: playing()?.name ?? '멈춤' }), el('span', { textContent: listNow()?.name ?? PLAYERS[BAG.use.music]?.[0] ?? '' })), listButton(), ...songKeys(tunes));
 }
 /** 방 아래 줄에서 플레이리스트 고르기 */
 function listButton() {
   const b = el('button', { className: 'back key', innerHTML: LIST, title: '플레이리스트 고르기', onclick: () => {
-    const back = $('#tray .back'); back.onclick = tunes;
+    const back = $('#tray .back'); back.onclick = tunes; turn('lists');
     $('#tray').replaceChildren(back, el('div', { className: 'slots tune' }, ...listRows().map(([id, name]) => { const s = el('button', { textContent: name, onclick: () => playList(id) }); s.setAttribute('aria-pressed', String(id === (listNow()?.id ?? ''))); return s; })));
   } }); b.setAttribute('aria-label', '플레이리스트 고르기'); return b;
 }
 
 /* ---------- 재생기 ----------
    방이 닫힌 뒤 춤추는 펫과 재생바가 화면에 뜬다. 펫을 끌면 자리를 옮길 수 있다. */
-let partner = null, keysAt = '', dancing = false, notes = [], beatAt = 0, lastDance = 0, nudge = null, seeking = false;
+let partner = null, miniOn = false, listOpen = false, keysAt = '', dancing = false, notes = [], beatAt = 0, lastDance = 0, nudge = null, seeking = false;
 const NOTE = [['.KK', '.K.', '.K.', 'KK.', 'KK.'], ['.KKKK', '.K..K', '.K..K', 'KK.KK', 'KK.KK']], NOTE_COLORS = ['#ef8fa3', '#8fb8ea', '#f2b95c', '#9ccb8c', '#b79be0'];
 function mini(on) {
-  const box = $('#mini'); if (on === !box.hidden) return; if (!on) { box.hidden = true; listMenu(false); return; }
-  theme(); box.hidden = false; box.classList.toggle('folded', !!Hook.option('fold')); cover(); keysAt = ''; notes = []; $('#title').textContent = playing()?.name ?? ''; $('#keys').replaceChildren(...songKeys(() => { keysAt = ''; })); spot(); if (!dancing) { dancing = true; lastDance = performance.now(); requestAnimationFrame(dance); }
+  const box = $('#mini'); if (on === miniOn) return; miniOn = on;
+  if (!on) { listMenu(false); return leave(box, { opacity: 0, transform: 'translateY(8px)' }, 180, () => { box.hidden = true; }); }
+  stay(box); theme(); box.hidden = false; box.classList.toggle('folded', !!Hook.option('fold')); cover(); keysAt = ''; notes = []; $('#title').textContent = playing()?.name ?? ''; $('#keys').replaceChildren(...songKeys(() => { keysAt = ''; })); spot(); if (!dancing) { dancing = true; lastDance = performance.now(); requestAnimationFrame(dance); }
 }
 /** 재생기를 화면 안에 놓는다. 처음에는 입력창 위 오른쪽 */
 function spot(at = Hook.option('miniAt')) {
@@ -1371,8 +1389,13 @@ addEventListener('resize', () => spot());
 function cover() { const at = Hook.option('cover'), deck = $('.deck'); deck.classList.toggle('pic', !!at); deck.style.setProperty('--pic', at ? `url("${encodeURI(at)}")` : 'none'); }
 /** 펫을 누르면 접히고 다시 누르면 펼쳐진다. 접으면 펫만 남고, 펫은 있던 자리에 그대로 둔다. */
 function foldMini(on) {
+  const deck = $('.deck'), small = { opacity: 0, transform: 'translateY(-10px) scale(.92)' }; if (leaving.has(deck)) return; listMenu(false);
+  if (on) leave(deck, small, 130, () => settle(true)); else { settle(false); enter(deck, small); }
+}
+function settle(on) {
+  Hook.option('fold', on); const box = $('#mini'); if (box.hidden) return;
   // 떠오르는 동작 중에 눌러도 밀리지 않게, 보이는 위치가 아니라 놓인 자리로 잰다
-  const box = $('#mini'), pet = $('#dancer'), all = miniHost.getBoundingClientRect(), x = box.offsetLeft + pet.offsetLeft, y = box.offsetTop + pet.offsetTop; Hook.option('fold', on); listMenu(false); box.classList.toggle('folded', on);
+  const pet = $('#dancer'), all = miniHost.getBoundingClientRect(), x = box.offsetLeft + pet.offsetLeft, y = box.offsetTop + pet.offsetTop; box.classList.toggle('folded', on);
   const at = [(x - pet.offsetLeft) / Math.max(1, all.width - box.offsetWidth), (y - pet.offsetTop) / Math.max(1, all.height - box.offsetHeight)].map(v => Math.max(0, Math.min(1, v)));
   Hook.option('miniAt', at); spot(at); Hook.flush();
 }
@@ -1399,13 +1422,14 @@ $('#off').onclick = () => { away = true; hear(); };
 $('#title').onclick = () => show('songs');
 /** 재생바 위로 플레이리스트를 펼친다. 위가 좁으면 아래로 */
 function listMenu(open) {
-  const box = $('#lists'); box.hidden = !open; $('#pick').setAttribute('aria-expanded', String(open)); if (!open) return;
+  const box = $('#lists'); if (!open && !listOpen) return; listOpen = open; $('#pick').setAttribute('aria-expanded', String(open)); if (!open) return leave(box, { opacity: 0 }, 110, () => { box.hidden = true; });
+  stay(box); box.hidden = false;
   box.replaceChildren(...listRows().map(([id, name, n]) => { const b = el('button', { onclick: () => { listMenu(false); playList(id); } }, el('span', { textContent: name }), el('small', { textContent: n })); b.setAttribute('aria-pressed', String(id === (listNow()?.id ?? ''))); return b; }));
   const all = miniHost.getBoundingClientRect(), deck = $('.deck').getBoundingClientRect(), up = deck.top - all.top - 10, down = all.bottom - deck.bottom - 10, above = up > 150 || up > down;
-  box.style.maxHeight = `${Math.min(216, above ? up : down)}px`; box.style.bottom = above ? `${deck.height + 6}px` : 'auto'; box.style.top = above ? 'auto' : 'calc(100% + 6px)'; box.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
+  box.style.maxHeight = `${Math.min(216, above ? up : down)}px`; box.style.bottom = above ? `${deck.height + 6}px` : 'auto'; box.style.top = above ? 'auto' : 'calc(100% + 6px)'; box.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' }); enter(box, { opacity: 0, transform: `translateY(${above ? 7 : -7}px)` }, 160);
 }
-$('#pick').onclick = () => listMenu($('#lists').hidden);
-addEventListener('pointerdown', e => { if (!$('#lists').hidden && !e.composedPath().some(x => x === $('#lists') || x === $('#pick'))) listMenu(false); }, true);
+$('#pick').onclick = () => listMenu(!listOpen);
+addEventListener('pointerdown', e => { if (listOpen && !e.composedPath().some(x => x === $('#lists') || x === $('#pick'))) listMenu(false); }, true);
 $('#seek').oninput = e => { seeking = true; e.target.style.setProperty('--v', `${e.target.value / 10}%`); };
 $('#seek').onchange = e => { seeking = false; seek(e.target.value / 1000); };
 $('#grab').onpointerdown = e => { const q = $('#mini').getBoundingClientRect(); nudge = { x: e.clientX - q.x, y: e.clientY - q.y, from: [e.clientX, e.clientY], moved: false }; try { e.target.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ } };
@@ -1806,13 +1830,19 @@ export function show(tab = S.win) {
   // 플레이리스트에서는 방이 없어도 고른 곡을 들어 볼 수 있다
   if (!['set', 'songs'].includes(tab) && S.test) { S.test = false; setTimeout(hear, 0); }
   if (tab !== 'songs') { titling = dropping = ''; picking = false; }
-  S.win = tab; if (tab) theme(); $('#win').hidden = $('#veil').hidden = !tab;
+  const box = $('#win'), veil = $('#veil'), body = $('#body'), was = S.win, tall = was ? box.offsetHeight : 0; S.win = tab;
   if (tab) {
+    theme(); stay(box); stay(veil); box.hidden = veil.hidden = false; if (!was) enter(veil, { opacity: 0 });
     $('#coins').hidden = !P.made; $('#coins').replaceChildren(picture('coin'), String(BAG.coins));
     $('#head').querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-    const at = $('#body').scrollTop; $('#body').replaceChildren(...VIEWS[tab]()); $('#body').scrollTop = at;
-    const row = $('#body').querySelector('.stay .slots'), on = row?.querySelector('[aria-pressed="true"]'); if (on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
-  } else look = trying = null;
+    const at = was === tab ? body.scrollTop : 0; body.replaceChildren(...VIEWS[tab]()); body.scrollTop = at;
+    const row = body.querySelector('.stay .slots'), on = row?.querySelector('[aria-pressed="true"]'); if (on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    // 다른 탭으로 옮기면 내용이 떠오르고 창 높이가 이어서 바뀐다
+    if (was && was !== tab) { enter(body, { opacity: 0, transform: 'translateY(6px)' }, 180); if (Math.abs(box.offsetHeight - tall) > 1) enter(box, { height: `${tall}px` }); }
+  } else {
+    look = trying = null;
+    if (was) { leave(box, { opacity: 0, transform: 'translate(-50%, calc(-50% + 10px))' }, 150, () => { box.hidden = true; }); leave(veil, { opacity: 0 }, 150, () => { veil.hidden = true; }); }
+  }
 }
 $('#head').onclick = e => { const b = e.target.closest('[data-tab]'); b && show(b.dataset.tab); };
 $('#veil').onclick = () => show('');
@@ -1828,8 +1858,14 @@ function say(text, big = '', ms = 2400, rare = false) {
   const s = $('#say'); s.replaceChildren(...(big ? [el('b', { textContent: big })] : []), text); s.className = `say on${rare ? ' rare' : ''}`;
   clearTimeout(sayTimer); sayTimer = setTimeout(() => s.classList.remove('on'), ms);
 }
+/** 방 아래 줄의 내용이 다른 것으로 바뀌면 옆에서 밀려 들어온다. ''은 이름과 버튼이 있는 처음 모습 */
+let turned = '';
+function turn(kind) {
+  if (kind === turned) return; turned = kind;
+  for (const q of kind ? ['#tray'] : ['#who', '.acts']) enter($(q), { opacity: 0, transform: `translateX(${kind ? 12 : -12}px)` }, 190);
+}
 function tray(open) {
-  $('#shelf').classList.toggle('feeding', open);
+  $('#shelf').classList.toggle('feeding', open); turn(open ? 'food' : '');
   if (!open) return;
   const back = el('button', { className: 'back', onclick: () => tray(false) }); back.setAttribute('aria-label', '돌아가기');
   back.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
@@ -1870,8 +1906,9 @@ export function begin(no) {
   timers.forEach(clearTimeout); timers = [];
   endGame(); reading = naming = earned = false; item = ball = hatch = gift = party = null; bits = [];
   for (const id of ['#paper', '#record', '#naming']) $(id).hidden = true;
-  $('#say').classList.remove('on'); tray(false); theme(); mode = 'wait';
-  $('#den').classList.remove('gone'); size();
+  $('#say').classList.remove('on'); tray(false); theme(); mode = 'wait'; seen = true;
+  // 접힌 모습을 먼저 재어 두어야 펼쳐지는 움직임이 나온다
+  void $('#den').offsetHeight; $('#den').classList.remove('gone'); size();
   pet.x = W / 2; pet.y = 0; go('idle', { next: 1.5, rest: 0 });
   if (full() && !S.stage) startHatch();
   else if (full()) { S.grown = 0; if (S.stage < 2) { S.stage++; later(() => { puff(5); say(`${nameOf(S.id)}, 다 자랐어요`); }, 600); } else P.owed = true; }
@@ -1913,13 +1950,14 @@ export function openAnswer() {
   if (earned) bits.push({ k: 'pic', col: 'coin', x: pet.x + 17, y: FEET - 16, vx: 0, vy: -16, g: 0, t: 0, life: 1 });
   later(() => { Hook.release(asked); if (!reading && !naming) fold(); }, 900);
 }
+const FOLD = 320;
 /** 방을 접는다. 다 접히면 채팅에서 떼어 낸다. */
 function fold() {
-  $('#den').classList.add('gone'); Hook.release();
-  setTimeout(() => { if ($('#den').classList.contains('gone')) close(); }, 450);
+  Hook.release(); Hook.part(FOLD); $('#den').classList.add('gone');
+  setTimeout(() => { if ($('#den').classList.contains('gone')) close(); }, calm.matches ? 0 : FOLD + 20);
 }
-/** 답변 없이 끝났을 때(중지, 오류) */
-export function cancel() { if (mode === 'wait') { endGame(); mode = 'text'; hear(); if (item && !item.vx) BAG.food[item.food]++; item = null; fold(); } }
+/** 중지나 오류로 끝났을 때. 하던 것을 접고 바로 사라진다. */
+export function cancel() { if (!live()) return; endGame(); mode = 'text'; hear(); if (item && !item.vx) BAG.food[item.food]++; item = null; fold(); sync(); }
 /** 바로 치운다. 채팅을 바꿀 때 */
 export function close() {
   if (mode === 'off') return;
@@ -1937,7 +1975,7 @@ function sync() {
   $('#pips').className = S.stage ? 'pips' : 'warm'; $('#pips').innerHTML = Array.from({ length: cells }, (_, i) => `<span style="--f:${Math.round(Math.max(0, Math.min(1, fill - i)) * 100)}%"></span>`).join('');
   $('#flu').hidden = !P.flu; $('#flu').innerHTML = `감기${Array.from({ length: FLU }, (_, i) => `<i class="${i < P.flu ? 'on' : ''}"></i>`).join('')}`;
   denHost.shadowRoot.querySelectorAll('.acts button').forEach(b => { b.disabled = !S.stage && b.dataset.act !== 'pat'; });
-  $('#peek').hidden = mode !== 'ready';
+  const peek = $('#peek'), was = peek.hidden; peek.hidden = mode !== 'ready'; if (was && !peek.hidden) enter(peek, { opacity: 0, transform: 'translateY(9px)' }, 240);
 }
 /** 고를 수 있는 색: [이름, 바탕색, 글자 강조, 버튼 글자]. 나머지 옅고 짙은 색은 room.css가 섞어서 만든다. */
 const TONES = { '': ['분홍', '#ef8fa3', '#cf6480', '#7a3f50'], peach: ['살구', '#f3a27c', '#c4673a', '#7a4a35'], lemon: ['레몬', '#e8bf52', '#9c7612', '#6b5426'], mint: ['민트', '#76c4a5', '#338a67', '#2f5f4d'], sky: ['하늘', '#80b6e6', '#3f7fb8', '#35556f'], lavender: ['라벤더', '#ae9be2', '#7a62bd', '#4f4374'], mocha: ['모카', '#bb9680', '#8a6046', '#5a4335'], gray: ['회색', '#a0a1ac', '#62636e', '#45464e'] };
@@ -2181,19 +2219,21 @@ function keepScore() {
 /** 게임을 고르면 난이도부터 고른다. 뒤에는 게임 화면이 멈춰 있다. */
 function ready(id) {
   const G = GAMES[id]; game = { id, G, lv: 1, score: 0, stage: 0, combo: 0, life: 0, full: 0, over: 0, on: false, shake: 0, s: G.start(1) }; bits = []; if (id === 'match') { game.s.cols = 5; game.s.cards = [...Object.keys(FOODS).slice(0, 5), ...Object.keys(FOODS).slice(0, 5)].map((f, i) => ({ f, open: i % 3 ? 0 : 1 })); } game.s.mid = W / 2 + 12;
-  go('idle', { next: 1.5 }); pet.y = 0; pet.rest = 0; $('#den').classList.add('playing'); say(G.hint, G.name, 60000);
-  $('#shelf').className = 'shelf feeding'; barWas = '';
+  go('idle', { next: 1.5 }); pet.y = 0; pet.rest = 0; blend(); $('#den').classList.add('playing'); say(G.hint, G.name, 60000);
+  $('#shelf').className = 'shelf feeding'; barWas = ''; turn('level');
   $('#tray').replaceChildren(iconButton('M15 5l-7 7 7 7', '돌아가기', () => { endGame(); choose(); }), ...LEVELS.map((name, lv) => { const best = record(id, lv); return el('button', { className: 'level', onclick: () => play(id, lv) }, el('b', { textContent: name }), el('small', { textContent: best ? `최고 ${best}` : '기록 없음' })); }));
 }
+/** 방과 게임 화면이 툭 끊기지 않고 바뀌게 한다. */
+const blend = () => enter(cv, { opacity: .15 }, 260);
 function play(id, lv) {
-  const G = GAMES[id]; bits = []; game = { id, G, lv, score: 0, stage: 0, combo: 0, life: G.life[lv], full: G.life[lv], over: 0, on: true, shake: 0 }; game.s = G.start(lv); game.s.mid = W / 2 + 12; $('#say').classList.remove('on'); G.begin(game.s); bar();
+  const G = GAMES[id]; blend(); bits = []; game = { id, G, lv, score: 0, stage: 0, combo: 0, life: G.life[lv], full: G.life[lv], over: 0, on: true, shake: 0 }; game.s = G.start(lv); game.s.mid = W / 2 + 12; $('#say').classList.remove('on'); G.begin(game.s); bar();
 }
 function finish() {
   const { id, lv, score } = game, best = record(id, lv), top = keepScore(); game.over = .01; later(() => game && (top ? SFX.best : SFX.over)(), 250); if (top) burst(16, W / 2, 40, GOLD, 70);
   say(top ? '최고 기록이에요' : `최고 ${best}점`, `${score}점`, 60000, top); bar();
 }
 /** 게임을 치운다. 도중이었으면 그때까지의 점수도 기록에 넣는다. */
-function endGame() { if (!game) return; if (game.on && !game.over) keepScore(); game = null; bits = []; pet.x = W / 2; $('#say').classList.remove('on'); $('#den').classList.remove('playing'); tray(false); }
+function endGame() { if (!game) return; if (game.on && !game.over) keepScore(); game = null; bits = []; pet.x = W / 2; blend(); $('#say').classList.remove('on'); $('#den').classList.remove('playing'); tray(false); }
 function quit() {
   endGame(); if (!live()) return; pet.rest = 0; go('happy', { mood: 'happy', next: 1.4 });
   // 답변을 바로 여는 설정이면 게임이 끝나기를 기다렸다가 연다
@@ -2208,13 +2248,14 @@ function bar() {
   const { id, lv, score, over, stage, life, full, combo } = game, key = [id, score, !!over, stage, life, combo].join(); if (key === barWas) return; barWas = key;
   $('#shelf').className = 'shelf feeding';
   if (!$('#tray .mark2')) {
+    turn('bar');
     const sound = iconButton(SOUND(), '효과음', () => { Hook.option('games', { ...book(), mute: !book().mute }); sound.innerHTML = svg(SOUND()); SFX.get(2); });
     $('#tray').replaceChildren(iconButton('M15 5l-7 7 7 7', '그만하기', quit), el('div', { className: 'mark2' }, el('b'), el('div')), sound, iconButton('M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5', '다시 하기', () => play(game.id, game.lv)));
   }
   const m = $('#tray .mark2'); m.firstChild.textContent = `${score}점`; const line = m.lastChild; line.replaceChildren(el('span', { textContent: `${LEVELS[lv]} ${stage}단계` }), ...(full ? [el('span', { className: 'lives', innerHTML: Array.from({ length: full }, (_, i) => `<i class="${i < life ? 'on' : ''}"></i>`).join('') })] : []), ...(combo > 1 && !over ? [el('span', { className: 'combo', textContent: `${combo}번 연속` })] : []));
 }
 function choose() {
-  $('#shelf').className = 'shelf feeding'; barWas = '';
+  $('#shelf').className = 'shelf feeding'; barWas = ''; turn('choose');
   $('#tray').replaceChildren(iconButton('M15 5l-7 7 7 7', '돌아가기', () => tray(false)), ...[['ball', '공놀이', () => { tray(false); throwBall(); }], ...Object.entries(GAMES).map(([id, G]) => [id, G.name, () => ready(id)])].map(([art, name, f]) => el('button', { className: 'pick', onclick: f }, picture(art), el('small', { textContent: name }))));
 }
 function gameTick(dt) {
@@ -2294,12 +2335,16 @@ function size() {
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
 }
 new ResizeObserver(size).observe($('#den'));
-/** 방이 보일 때만 돈다. */
-let turning = false, last = 0, due = 0;
+/** 방이 화면 밖에 있으면 시간만 흐르고 그리지 않는다. */
+let seen = true; new IntersectionObserver(all => { seen = all.at(-1).isIntersecting; }, { rootMargin: '80px' }).observe($('#den'));
+/** 방이 있을 때만 돈다. */
+let turning = false, last = 0, due = 0, failed = false;
 function run() { if (!turning) { turning = true; last = performance.now(); requestAnimationFrame(frame); } }
 function frame(now) {
   if (mode === 'off') { turning = false; return; }
-  const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
-  if (denHost.isConnected) { game ? gameTick(dt) : tick(dt); due += dt; if (due > 1 / 30) { due = 0; game ? gameDraw() : drawAll(); } } else close();
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
+  if (!denHost.isConnected) return close();
+  // 한 장면을 그리다 문제가 생겨도 방이 멈춰 버리지 않게 한다
+  try { game ? gameTick(dt) : tick(dt); due += dt; if (due > 1 / 30) { due = 0; if (seen) game ? gameDraw() : drawAll(); } }
+  catch (e) { if (!failed) console.error('[답변 대기 펫]', e); failed = true; }
 }

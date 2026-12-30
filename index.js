@@ -2,7 +2,7 @@
    이 파일은 실리태번과 이어지는 일을 맡는다. 방의 그림과 움직임은 room.js에 있다. */
 import { installPlaylists } from './library.js';
 import { bubbleFrom } from './bubble.js';
-import { Hook, denHost, winHost, miniHost, bind, newPet, purse, answered, begin, arrive, cancel, close, openAnswer, show, state } from './room.js';
+import { Hook, denHost, winHost, miniHost, bind, newPet, purse, answered, begin, arrive, cancel, close, show, state } from './room.js';
 
 const KEY = 'waiting_pet', DELAY = 2000;
 const ctx = () => SillyTavern.getContext();
@@ -59,7 +59,7 @@ const isReply = m => m && !m.is_user && !(m.is_system && m.extra?.type);
 const replies = () => ctx().chat.reduce((n, m) => n + (isReply(m) ? 1 : 0), 0);
 function meet() {
   if (!chatId()) return false;
-  if (!petHere()) { 
+  if (!petHere()) {
     const meta = ctx().chatMetadata, pet = newPet(bag(), replies());
     if (meta.main_chat) pet.box = 0;
     meta[KEY] = Object.assign(pet, { home: meta.integrity ?? '', from: meta.main_chat ?? '' });
@@ -190,7 +190,13 @@ Hook.release = (opened) => {
   if (text && denHost.isConnected) { text.before(denHost); row.remove(); void denHost.offsetHeight; }
   if (opened && text) box.scrollTop += (denHost.isConnected ? denHost : text).getBoundingClientRect().top - box.getBoundingClientRect().top - 96;
 };
-Hook.gone = () => { grows.disconnect(); denHost.remove(); row.remove(); if (state() === 'off') target = null; };
+/** 답변 없이 끝나면 프사와 이름까지 칸째로 접는다. */
+const calm = matchMedia('(prefers-reduced-motion: reduce)'); let parting = null;
+Hook.part = (ms) => {
+  if (calm.matches || !row.isConnected || !row.contains(denHost)) return;
+  const height = `${row.offsetHeight}px`; row.style.cssText = 'flex: none; overflow: hidden'; parting = row.animate([{ height, opacity: 1 }, { height: 0, opacity: 0 }], { duration: ms, easing: 'ease', fill: 'forwards' });
+};
+Hook.gone = () => { parting?.cancel(); parting = null; row.style.cssText = ''; grows.disconnect(); denHost.remove(); row.remove(); if (state() === 'off') target = null; };
 const lastMes = () => [...chatBox().querySelectorAll(':scope > .mes')].at(-1);
 /** 답변할 캐릭터의 칸 모양을 만든다. 본뜰 답변이 없으면 방만 놓는다. */
 function buildRow() {
@@ -237,20 +243,27 @@ function start(type) {
   if (state() === 'wait') return place();
   wake = setTimeout(() => {
     if (!active || !making()) return;
-    stuck = atBottom(); grows.disconnect(); grows.observe(row); place(); buildRow();
+    stuck = atBottom(); grows.disconnect(); grows.observe(row); place(); buildRow(); if (!calm.matches) row.animate([{ opacity: 0 }, { opacity: 1 }], 240);
     begin(type === 'swipe' ? replies() : replies() + (target ? 0 : 1));
   }, DELAY);
 }
 /** 글자가 나오기 시작했거나 답변이 다 왔을 때 */
 function came() { clearTimeout(wake); if (state() === 'wait') arrive(); }
 function stop() { clearTimeout(wake); active = null; watcher.disconnect(); }
-/** 답변 없이 끝났는지 잠깐 뒤에 본다. 바로 이어지는 생성(그룹, 도구 부르기)이면 그대로 둔다. */
+/** 중지를 눌렀을 때. 실리태번이 요청을 정리하기를 기다리지 않고 바로 접는다. 받던 글이 있으면 그대로 보여 준다. */
+function halt() {
+  if (!active) return; stop(); cancel();
+  // 접힐 때는 아직 받는 중으로 보여 채팅 저장을 건너뛰므로 조금 뒤에 다시 본다
+  setTimeout(Hook.flush, 1500);
+}
+/** 답변 없이 끝났는지 잠깐 뒤에 본다. 아직 만드는 중이면 끝날 때까지 다시 보고, 새 생성(그룹, 도구 부르기)으로 이어지면 그대로 둔다. */
 function ended() {
-  const was = active; if (was) was.done = true;
+  const was = active; if (!was) return; was.done = true;
   // QR은 만든 답변을 채팅에 넣기까지 시간이 걸릴 수 있어 QR이 끝날 때까지 조금 더 기다린다
-  const look = (left) => setTimeout(() => {
-    if (making() || active !== was) return;
-    if (was?.type === 'quiet' && state() === 'wait' && scripting() && left > 0) return void look(left - 1);
+  const look = left => setTimeout(() => {
+    if (active !== was) return;
+    if (making()) return look(left);
+    if (was.type === 'quiet' && state() === 'wait' && scripting() && left > 0) return look(left - 1);
     stop(); if (state() === 'wait') cancel();
   }, 500);
   look(8);
@@ -328,6 +341,6 @@ Hook.dropSong = async id => {
     if (['first_message', 'extension', 'impersonate'].includes(type) || (type === 'command' && active?.type !== 'quiet') || !bag().enabled) return;
     if (petHere()) { bind(petHere(), bag()); count(); } if (active) came();
   });
-  eventSource.on(on.GENERATION_ENDED, ended); eventSource.on(on.GENERATION_STOPPED, ended);
+  eventSource.on(on.GENERATION_ENDED, ended); eventSource.on(on.GENERATION_STOPPED, halt);
   eventSource.on(on.CHAT_CHANGED, () => { stop(); close(); show(''); fill(); bind(petHere(), bag()); petWas = petNow(); });
 }
