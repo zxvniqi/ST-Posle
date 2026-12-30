@@ -28,8 +28,8 @@ const WIN = `<div class="veil" id="veil" hidden></div>
 </section>`;
 /** 방이 닫힌 뒤에도 음악을 들을 때 화면에 뜨는 재생기 */
 const MINI = `<div class="mini" id="mini" role="group" aria-label="음악 재생" hidden>
-  <canvas id="dancer" width="64" height="44"></canvas><div id="grab" role="button" aria-label="춤추는 펫"></div>
-  <div class="deck"><div class="song"><button id="title" title="플레이리스트"></button><button id="fold" title="접기" aria-label="접기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></button><button id="off" title="음악 끄기" aria-label="음악 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <canvas id="dancer" width="64" height="44"></canvas><div id="grab" role="button" aria-label="재생바 접기와 펼치기"></div>
+  <div class="deck"><div class="song"><button id="title" title="플레이리스트"></button><button id="off" title="음악 끄기" aria-label="음악 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
   <input id="seek" type="range" min="0" max="1000" value="0" aria-label="재생 위치"><div class="keys" id="keys"></div></div>
 </div>`;
 function shell(className, html) {
@@ -1349,10 +1349,11 @@ function spot(at = Hook.option('miniAt')) {
 addEventListener('resize', () => spot());
 /** 고른 이미지를 재생바 뒤에 깐다. 글자가 잘 보이게 창 색을 옅게 덮는다. */
 function cover() { const at = Hook.option('cover'), deck = $('.deck'); deck.classList.toggle('pic', !!at); deck.style.setProperty('--pic', at ? `url("${encodeURI(at)}")` : 'none'); }
-/** 접으면 펫만 남는다. 펫은 있던 자리에 그대로 둔다. */
+/** 펫을 누르면 접히고 다시 누르면 펼쳐진다. 접으면 펫만 남고, 펫은 있던 자리에 그대로 둔다. */
 function foldMini(on) {
-  const box = $('#mini'), all = miniHost.getBoundingClientRect(), was = $('#dancer').getBoundingClientRect(); Hook.option('fold', on); box.classList.toggle('folded', on);
-  const q = box.getBoundingClientRect(), pet = $('#dancer').getBoundingClientRect(), at = [(was.x - (pet.x - q.x) - all.x) / Math.max(1, all.width - box.offsetWidth), (was.y - (pet.y - q.y) - all.y) / Math.max(1, all.height - box.offsetHeight)].map(v => Math.max(0, Math.min(1, v)));
+  // 떠오르는 동작 중에 눌러도 밀리지 않게, 보이는 위치가 아니라 놓인 자리로 잰다
+  const box = $('#mini'), pet = $('#dancer'), all = miniHost.getBoundingClientRect(), x = box.offsetLeft + pet.offsetLeft, y = box.offsetTop + pet.offsetTop; Hook.option('fold', on); box.classList.toggle('folded', on);
+  const at = [(x - pet.offsetLeft) / Math.max(1, all.width - box.offsetWidth), (y - pet.offsetTop) / Math.max(1, all.height - box.offsetHeight)].map(v => Math.max(0, Math.min(1, v)));
   Hook.option('miniAt', at); spot(at); Hook.flush();
 }
 function dance(now) {
@@ -1374,7 +1375,6 @@ function drawDancer(q, on, dt) {
   notes = notes.filter(b => b.t < 1.75);
 }
 $('#off').onclick = () => { away = true; hear(); };
-$('#fold').onclick = () => foldMini(true);
 $('#title').onclick = () => show('songs');
 $('#seek').oninput = e => { seeking = true; e.target.style.setProperty('--v', `${e.target.value / 10}%`); };
 $('#seek').onchange = e => { seeking = false; seek(e.target.value / 1000); };
@@ -1383,7 +1383,7 @@ $('#grab').onpointermove = e => {
   if (!nudge || (!nudge.moved && Math.hypot(e.clientX - nudge.from[0], e.clientY - nudge.from[1]) < 7)) return; nudge.moved = true;
   const box = $('#mini'), all = miniHost.getBoundingClientRect(), at = [(e.clientX - nudge.x - all.x) / Math.max(1, all.width - box.offsetWidth), (e.clientY - nudge.y - all.y) / Math.max(1, all.height - box.offsetHeight)].map(v => Math.max(0, Math.min(1, v))); Hook.option('miniAt', at); spot(at);
 };
-$('#grab').onpointerup = () => { if (!nudge) return; const { moved } = nudge; nudge = null; if (moved) Hook.flush(); else if (Hook.option('fold')) foldMini(false); };
+$('#grab').onpointerup = () => { if (!nudge) return; const { moved } = nudge; nudge = null; if (moved) Hook.flush(); else foldMini(!Hook.option('fold')); };
 $('#grab').onpointercancel = () => { nudge = null; };
 /** 물건을 쓰는 동안 매 순간 */
 function tickDo(dt) {

@@ -319,7 +319,7 @@ canvas { image-rendering: pixelated; }
 .mini.folded { width: 128px; } .folded .deck { display: none; } .folded #dancer { margin-bottom: 0; }
 .deck.pic, :host([data-theme="dark"]) .deck.pic { background: linear-gradient(color-mix(in srgb, var(--wash) 48%, transparent), color-mix(in srgb, var(--wash) 48%, transparent)), var(--pic) center / cover; }
 .deck { --wash: var(--chat); } :host([data-theme="dark"]) .deck { --wash: #2a2d35; }
-.deck.pic #title, .deck.pic .keys .key, .deck.pic #off, .deck.pic #fold { opacity: 1; filter: drop-shadow(0 0 2px var(--wash)) drop-shadow(0 0 3px var(--wash)); }
+.deck.pic #title, .deck.pic .keys .key, .deck.pic #off { opacity: 1; filter: drop-shadow(0 0 2px var(--wash)) drop-shadow(0 0 3px var(--wash)); }
 .set .pickbg .side { display: flex; align-items: center; } .set .pickbg button { width: auto; }
 .set .pickbg .swatch { justify-content: center; min-width: 74px; height: 32px; padding: 0 13px; border-radius: 10px; background: var(--tint2) center / cover; font-size: 13.5px; }
 .set .pickbg .del { padding: 6px 4px 6px 12px; font-size: 17px; opacity: .55; }
@@ -327,7 +327,7 @@ canvas { image-rendering: pixelated; }
 :host([data-theme="dark"]) .deck { background: #2a2d35; }
 .song { display: flex; align-items: center; }
 #title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 700; line-height: 24px; }
-#off, #fold { flex: none; display: grid; place-items: center; width: 28px; height: 26px; opacity: .55; } #off { margin-right: -6px; } #fold svg { width: 15px; height: 15px; } #off svg { width: 13px; height: 13px; }
+#off { flex: none; display: grid; place-items: center; width: 28px; height: 26px; opacity: .55; } #off { margin-right: -6px; } #off svg { width: 13px; height: 13px; }
 #seek { display: block; width: calc(100% - 4px); height: 18px; margin: 0; padding: 0; appearance: none; -webkit-appearance: none; background: linear-gradient(90deg, var(--rose) var(--v, 0%), color-mix(in srgb, var(--text) 16%, transparent) var(--v, 0%)) center / 100% 4px no-repeat; border: 0; }
 #seek::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px; border: 0; border-radius: 50%; background: var(--rose); }
 #seek::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: var(--rose); } #seek::-moz-range-track { background: none; }
