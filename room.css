@@ -269,3 +269,24 @@ canvas { image-rendering: pixelated; }
 #flu i:first-of-type { margin-left: 3px; }
 #flu i.on { background: currentColor; }
 .room { -webkit-touch-callout: none; }
+
+/* 음악 줄과 소리 설정 */
+.tray .tune { flex: 1; min-width: 0; align-self: center; padding-left: 4px; line-height: 1.3; }
+.tune b, .tune span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tune b { font-size: 14.5px; } .tune span { font-size: 12px; opacity: .6; }
+.tray .key { flex-basis: 40px; opacity: .75; } .tray .key svg { width: 20px; height: 20px; }
+.set .vol, .set .sub { display: flex; align-items: center; gap: 12px; padding: 0 6px 8px; font-size: 13.5px; }
+.set .vol span, .set .sub > span { opacity: .65; }
+.set .vol input { flex: 1; min-width: 0; height: 24px; margin: 0; appearance: none; -webkit-appearance: none; background: linear-gradient(90deg, #ef8fa3 var(--v, 50%), color-mix(in srgb, var(--text) 16%, transparent) var(--v, 50%)) center / 100% 5px no-repeat; border: 0; outline-offset: 2px; }
+.set .vol input::-webkit-slider-thumb { -webkit-appearance: none; width: 17px; height: 17px; border: 0; border-radius: 50%; background: #ef8fa3; }
+.set .vol input::-moz-range-thumb { width: 17px; height: 17px; border: 0; border-radius: 50%; background: #ef8fa3; }
+.set .vol input::-moz-range-track { background: none; }
+.set > small { display: block; margin-top: -6px; padding: 0 6px 6px; font-size: 11px; opacity: .5; text-align: right; }
+.songs { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 4px 10px; }
+.set .songs button { width: auto; max-width: 190px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 11px; border-radius: 99px; background: var(--tint); font-size: 13px; opacity: .55; }
+.set .songs [aria-pressed="true"] { opacity: 1; background: var(--tint2); }
+.songs .mine { display: flex; max-width: 100%; }
+.set .songs .mine button:first-child { border-radius: 99px 0 0 99px; padding-right: 5px; }
+.set .songs .del { flex: none; padding: 5px 11px 5px 7px; border-radius: 0 99px 99px 0; }
+.set .songs .mine [aria-pressed="true"] + .del { background: var(--tint2); opacity: .8; }
+.set .songs .add { opacity: .85; background: none; font-weight: 600; }

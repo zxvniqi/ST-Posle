@@ -7,7 +7,9 @@ const KEY = 'waiting_pet', DELAY = 2000;
 const ctx = () => SillyTavern.getContext();
 
 /* ---------- 저장 ---------- */
-const START = { enabled: true, ask: true, birthday: '', own: [], use: { wall: '', floor: '', curtain: '', rug: '', hang: '', top: '', lamp: '', bed: '', prop: [] }, dex: {}, box: [] };
+const START = { enabled: true, ask: true, birthday: '', own: [], use: { wall: '', floor: '', curtain: '', rug: '', hang: '', top: '', lamp: '', bed: '', music: '', prop: [] }, dex: {}, box: [],
+  // 창밖 날씨와 소리. off는 틀지 않을 곡, songs는 직접 넣은 곡
+  weather: false, place: '', bgm: false, bgmVol: .5, amb: false, ambVol: .5, off: [], songs: [] };
 /** 모든 채팅이 같이 쓰는 것: 설정, 가구, 도감, 편지함. 코인과 간식은 채팅마다 따로 있다. */
 function bag() {
   const all = ctx().extensionSettings, mine = (all[KEY] ??= structuredClone(START));
@@ -257,6 +259,23 @@ function buildMenu() {
 Hook.option = (key, value) => {
   if (value === undefined) return bag()[key];
   bag()[key] = value; if (key === 'enabled' && !value) { stop(); close(); }
+};
+
+/** 직접 넣은 음악. 실리태번 서버의 내 파일 폴더에 두어 다른 기기에서도 나온다. */
+const post = (url, body) => fetch(url, { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify(body) });
+const base64 = file => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => no(r.error); r.readAsDataURL(file); });
+Hook.addSongs = async files => {
+  for (const file of files) {
+    const [, name, ext = ''] = file.name.match(/^(.*?)(?:\.([a-z0-9]+))?$/i) ?? [], kind = ext.toLowerCase();
+    if (!['mp3', 'm4a', 'ogg', 'oga', 'opus', 'wav', 'flac', 'aac', 'webm', 'mp4'].includes(kind) || file.size > 40 * 2 ** 20) { toastr.warning(file.size > 40 * 2 ** 20 ? '40MB보다 큰 파일은 넣을 수 없습니다.' : '음악 파일만 넣을 수 있습니다.', file.name); continue; }
+    const id = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    try { const r = await post('/api/files/upload', { name: `waitingpet_${id}.${kind}`, data: await base64(file) }); if (!r.ok) throw new Error(r.status); const { path } = await r.json(); bag().songs.push({ id, name: name.trim().slice(0, 60) || '내 음악', path }); Hook.flush(); }
+    catch (e) { console.error('[답변 대기 펫] 음악 올리기', e); toastr.error('파일을 올리지 못했습니다.', file.name); }
+  }
+};
+Hook.dropSong = async id => {
+  const songs = bag().songs, song = songs.find(s => s.id === id); if (!song) return; songs.splice(songs.indexOf(song), 1); Hook.flush();
+  try { await post('/api/files/delete', { path: song.path }); } catch { /* 이미 없는 파일 */ }
 };
 
 /* ---------- 시작 ---------- */

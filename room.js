@@ -1,6 +1,8 @@
 /* 펫이 사는 방: 그림, 움직임, 창.
    실리태번과 만나는 일(저장, 답변 감지, 편지 고르기)은 index.js가 Hook으로 넘겨준다.
    화면은 섀도 DOM 안에 있어서 테마 CSS와 서로 영향을 주지 않는다. */
+import { CITIES, SKY, weather, refresh } from './weather.js';
+import { SONGS, Listen, sound, skip, playing, thunder } from './sound.js';
 const css = await (await fetch(new URL('./room.css', import.meta.url))).text();
 const DEN = `<div class="den gone" id="den"><div>
   <canvas class="room" id="room" aria-label="펫의 방"></canvas>
@@ -37,7 +39,7 @@ const $ = q => denHost.shadowRoot.querySelector(q) ?? winHost.shadowRoot.querySe
 
 /* ---------- 상태 ---------- */
 /** index.js가 채워 넣는다. */
-export const Hook = { flush() {}, letter: () => null, record: () => ({}), visit() {}, release() {}, gone() {}, chatOpen: () => false, colors: () => ({}), ask: () => true, option: () => true };
+export const Hook = { flush() {}, letter: () => null, record: () => ({}), visit() {}, release() {}, gone() {}, chatOpen: () => false, colors: () => ({}), ask: () => true, option: () => true, addSongs: async () => {}, dropSong: async () => {} };
 /** 아직 펫이 없는 채팅에서 쓰는 빈 자리 */
 const NOBODY = () => ({ id: '고양이/cheese', stage: 0, grown: 0, secret: true, crack: 0, name: '', wear: ['', '', '', '', ''], crave: '', coins: 0, food: {}, flu: 0, water: 0 });
 /** 새 채팅에서 가지고 시작하는 코인과 간식 */
@@ -46,7 +48,7 @@ export const purse = () => ({ coins: 10, food: Object.fromEntries(Object.keys(FO
 let P = NOBODY(), B = { own: [], use: {}, dex: {}, box: [] };
 export function bind(pet, bag) { P = pet ?? NOBODY(); B = bag ?? B; look = trying = null; }
 /** 화면에서 고르는 것과 펫의 상태를 한 이름으로 쓴다. */
-const S = { win: '', hour: 'auto', season: 'auto', slot: '머리', shelf: 'food' };
+const S = { win: '', hour: 'auto', season: 'auto', slot: '머리', shelf: 'food', test: false, miss: false };
 for (const k of ['id', 'stage', 'grown', 'secret', 'crack']) Object.defineProperty(S, k, { get: () => P[k], set: v => { P[k] = v; } });
 const BAG = {
   get coins() { return P.coins; }, set coins(n) { P.coins = n; },
@@ -113,7 +115,7 @@ Object.assign(ICONS, {
 });
 const FOODS = { fish: ['생선', 4], berry: ['딸기', 3], cookie: ['쿠키', 2], carrot: ['당근', 2], pepper: ['고추', 3], milk: ['우유', 3] };
 /* ---------- 모든 채팅이 같이 쓰는 것 ---------- */
-const BARE = { wall: '', floor: '', curtain: '', rug: '', hang: '', top: '', lamp: '', bed: '', prop: [] };
+const BARE = { wall: '', floor: '', curtain: '', rug: '', hang: '', top: '', lamp: '', bed: '', music: '', prop: [] };
 const pick1 = a => a[Math.floor(Math.random() * a.length)];
 
 /* ---------- the room ---------- */
@@ -148,30 +150,37 @@ const LAND = {
   autumn: { sky: ['#9fcbe9', '#f2ecdc'], far: '#e3b96a', near: '#cf9550', leaf: '#ea7f45', leaf2: '#ffb65c', trunk: '#8a5a42' },
   winter: { sky: ['#b3cfe6', '#e6eef6'], far: '#dbe7f2', near: '#f6faff', leaf: '#f6faff', leaf2: '#ffffff', trunk: '#8d7468' },
 };
-let ENV = null, envAt = '';
+let ENV = null, envAt = '', bolt = -9, nextBolt = 0;
 /** 지금 바깥 모습. 조작부에서 고른 시간과 계절이 있으면 그걸 쓴다. */
 function env() {
-  const d = new Date(), key = [Math.floor(d / 1000), S.hour, S.season].join(); if (key === envAt) return ENV; envAt = key;
-  const season = S.season === 'auto' ? seasonOf(d) : S.season;
-  const sun = sunOf(S.season === 'auto' || season === seasonOf(d) ? d : new Date(d.getFullYear(), { spring: 3, summer: 6, autumn: 9, winter: 0 }[season], 18));
+  const now = new Date(), key = [Math.floor(now / 1000), S.hour, S.season].join(); if (key === envAt) return ENV; envAt = key;
+  // 실제 날씨를 켜면 고른 도시의 시각과 해 뜨고 지는 때를 따른다
+  const w = S.hour === 'auto' && Hook.option('weather') ? weather(Hook.option('place')) : null, d = w ? new Date(+now + (w.shift + now.getTimezoneOffset() * 60) * 1000) : now;
+  const season = S.season === 'auto' ? seasonOf(w?.south ? new Date(+d + 182 * 864e5) : d) : S.season;
+  const sun = w ? { rise: w.rise, set: w.set } : sunOf(S.season === 'auto' || season === seasonOf(d) ? d : new Date(d.getFullYear(), { spring: 3, summer: 6, autumn: 9, winter: 0 }[season], 18));
   const m = { auto: d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60, dawn: sun.rise, day: 780, dusk: sun.set, night: 1380 }[S.hour];
   const keys = [[sun.rise - 60, 'night'], [sun.rise, 'dawn'], [sun.rise + 70, 'day'], [sun.set - 80, 'day'], [sun.set, 'dusk'], [sun.set + 60, 'night']];
   // 첫 칸보다 이르거나 마지막 칸보다 늦으면 한밤이다
   const i = keys.findIndex(k => m < k[0]), a = keys[i > 0 ? i - 1 : 0], b = i > 0 ? keys[i] : a, k = i > 0 ? (m - a[0]) / (b[0] - a[0]) : 0;
   const land = LAND[season], [p, q] = [a, b].map(([, n]) => (n === 'day' ? [...land.sky, 0, 0] : LIGHT[n]));
-  const dark = p[2] + (q[2] - p[2]) * k, warm = p[3] + (q[3] - p[3]) * k;
+  const [cover, gloom] = w ? { cloud: [.55, .1], fog: [.7, .12], snow: [.6, .1], rain: [.7, .18 + w.much * .03], storm: [.85, .38] }[w.kind] ?? [0, 0] : [0, 0];
+  const night = p[2] + (q[2] - p[2]) * k, dark = Math.max(night, gloom), warm = (p[3] + (q[3] - p[3]) * k) * (1 - cover);
+  const veil = (col, day, eve) => mixc(col, mixc(day, eve, night), cover);
   // 달 모양은 음력 날짜를 따라 차고 기운다
-  const moon = ((((d - Date.UTC(2000, 0, 6, 18, 14)) / 864e5) / 29.530588) % 1 + 1) % 1;
-  const tone = col => mixc(mixc(col, '#ff9f78', warm * .28), '#27305c', dark * .62);
-  return (ENV = { season, sun, m, top: mixc(p[0], q[0], k), low: mixc(p[1], q[1], k), dark, warm, moon, land: Object.fromEntries(Object.entries(land).filter(([n]) => n !== 'sky').map(([n, col]) => [n, tone(col)])), tone });
+  const moon = ((((now - Date.UTC(2000, 0, 6, 18, 14)) / 864e5) / 29.530588) % 1 + 1) % 1;
+  const damp = ['rain', 'storm'].includes(w?.kind) ? .22 * (1 - night) : 0, tone = col => mixc(mixc(mixc(col, '#ff9f78', warm * .28), '#27305c', dark * .62), '#6d84a0', damp);
+  return (ENV = { w, cover, night, season, sun, m, top: veil(mixc(p[0], q[0], k), { storm: '#5f6b84', rain: '#8296b0' }[w?.kind] ?? '#a3b1c4', '#242a49'), low: veil(mixc(p[1], q[1], k), { storm: '#98a4b6', rain: '#b7c5d4' }[w?.kind] ?? '#d3dae2', '#3b4165'), dark, warm, moon, land: Object.fromEntries(Object.entries(land).filter(([n]) => n !== 'sky').map(([n, col]) => [n, tone(col)])), tone });
 }
 const disc = (x, y, r, col) => { for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r + .8 - j * j)); px(x - w, y + j, w * 2 + 1, 1, col); } };
+/** 떨어지는 것 i번의 자리 [x, y]. 한쪽에 뭉치거나 줄지어 내리지 않게 화면에 고루 흩어 놓고, 한 번 다 내리면 다른 자리에서 다시 내린다. */
+function falling(i, t, speed, w, h) { const v = i * .5698402910 + t * speed / h, n = Math.floor(v); return [(i * .7548776662 + n * .6180339887) % 1 * w, (v - n) * h]; }
 /** 창밖. 왼쪽 위가 (X, Y). */
 function drawOutside(X, Y, w, h, t) {
   const e = env(), l = e.land, s = e.season;
   c.save(); c.beginPath(); c.rect(X, Y, w, h); c.clip();
   for (let j = 0; j < h; j += 3) px(X, Y + j, w, 3, mixc(e.top, e.low, Math.min(1, j / 22)));
-  if (e.dark > .55) {
+  if (e.cover > .4) { /* 구름에 가려 해도 달도 안 보인다 */ }
+  else if (e.dark > .55) {
     c.globalAlpha = Math.min(1, (e.dark - .55) * 2.4);
     [[7, 4], [14, 9], [10, 15], [22, 14], [30, 17], [20, 3]].forEach(([x, y], i) => (Math.floor(t * 1.4 + i) % 5) && px(X + x, Y + y, 1, 1, '#fdf3c4'));
     for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { if (i * i + j * j > 18) continue; const half = Math.sqrt(18 - j * j), edge = Math.cos(e.moon * 2 * Math.PI) * half; (e.moon < .5 ? i >= edge - .3 : i <= -edge + .3) && px(X + 26 + i, Y + 7 + j, 1, 1, '#fff3c0'); }
@@ -180,7 +189,8 @@ function drawOutside(X, Y, w, h, t) {
     const k = Math.max(0, Math.min(1, (e.m - e.sun.rise) / (e.sun.set - e.sun.rise))); disc(Math.round(X + 7 + k * 22), Math.round(Y + 19 - Math.sin(k * Math.PI) * 14), 3, mixc('#fff2ac', '#ffd08a', e.warm));
   }
   c.globalAlpha = 1 - e.dark * .8;
-  for (const [off, y, big] of [[0, 7, s === 'summer'], [30, 14, 0]]) { const x = X - 16 + ((t * 2.2 + off) % (w + 20)), col = mixc('#ffffff', '#ffd0c0', e.warm * .8); px(x, y + Y, 14, 4, col); px(x + 3, y + Y - 2, 7, 2, col); if (big) { px(x + 5, y + Y - 4, 5, 2, col); px(x - 2, y + Y + 2, 18, 2, col); } }
+  for (const [off, y, big] of [[0, 7, s === 'summer'], [30, 14, 0]]) { const x = X - 16 + ((t * 2.2 + off) % (w + 20)), col = mixc(mixc('#ffffff', '#ffd0c0', e.warm * .8), '#b4bfcd', e.cover); px(x, y + Y, 14, 4, col); px(x + 3, y + Y - 2, 7, 2, col); if (big) { px(x + 5, y + Y - 4, 5, 2, col); px(x - 2, y + Y + 2, 18, 2, col); } }
+  const sky0 = e.w?.kind; if (e.cover > .4) for (let i = 0; i < 5; i++) { const x = X - 18 + ((t * (1 + i % 2) + i * 13) % (w + 22)), y = Y + [1, 4, 0, 6, 3][i], col = mixc(i % 2 ? '#c3ccd8' : '#adb8c7', '#5b6382', Math.max({ storm: .6, rain: .25 }[sky0] ?? 0, e.night * .6)); px(x, y, 17, 4, col); px(x + 3, y - 2, 10, 2, col); px(x + 2, y + 4, 12, 1, col); }
   c.globalAlpha = 1;
   for (let i = 0; i < w; i++) { const y = Math.round(23 - Math.sin((i + 4) / 11) * 2); px(X + i, Y + y, 1, h - y, l.far); const z = Math.round(26 - Math.sin((i + 15) / 9) * 1.2); px(X + i, Y + z, 1, h - z, l.near); }
   // 나무
@@ -195,8 +205,18 @@ function drawOutside(X, Y, w, h, t) {
   if (s === 'autumn') { px(X + 7, Y + 23, 7, 4, T('#f0853f')); px(X + 8, Y + 22, 5, 6, T('#f0853f')); px(X + 10, Y + 22, 1, 6, T('#d56b2c')); px(X + 10, Y + 20, 1, 2, T('#6f8f4e')); [[4, 27], [17, 27], [21, 28], [30, 28]].forEach(([a, b], i) => px(X + a, Y + b, 2, 1, T(i % 2 ? '#ea7f45' : '#ffc65c'))); }
   if (s === 'winter') { disc(X + 10, Y + 24, 3, T('#ffffff')); disc(X + 10, Y + 19, 2, T('#ffffff')); px(X + 7, Y + 26, 7, 1, T('#dbe7f2')); px(X + 9, Y + 19, 1, 1, T('#5b4a52')); px(X + 11, Y + 19, 1, 1, T('#5b4a52')); px(X + 8, Y + 21, 5, 1, T('#f08a94')); px(X + 8, Y + 16, 5, 1, T('#7f8fc4')); px(X + 9, Y + 15, 3, 1, T('#7f8fc4')); }
   // 흩날리는 것
-  const fall = { spring: [7, 5, 2.2], autumn: [6, 6, 3], winter: [15, 5, 1.2] }[s];
-  if (fall) for (let i = 0; i < fall[0]; i++) { const y = (t * (fall[1] + i % 3) + i * 11.3) % (h + 4) - 2, x = (i * 7.7 + Math.sin(t * .9 + i) * fall[2] + t * (s === 'winter' ? .4 : 1.6)) % w; const col = s === 'winter' ? '#ffffff' : s === 'spring' ? T(i % 2 ? '#ffc0d4' : '#ffe3ec') : T(i % 2 ? '#ea7f45' : '#ffc65c'); px(X + x, Y + y, s === 'winter' ? 1 : 2, 1, col); }
+  const sky = e.w?.kind, wet = sky === 'rain' || sky === 'storm', gust = Math.min(1.6, (e.w?.wind ?? 0) / 22);
+  // 실제 날씨를 켜면 눈은 정말 눈이 올 때만 내린다
+  const fall = e.w && (wet || sky === 'snow' || s === 'winter') ? null : { spring: [7, 5, 2.2], autumn: [6, 6, 3], winter: [15, 5, 1.2] }[s];
+  if (sky === 'snow') for (let i = 0; i < 8 + e.w.much * 7; i++) { const [a, y] = falling(i, t, 4 + e.w.much + i % 2, w, h + 4), x = ((a + Math.sin(t * .9 + i) * 1.2 + t * (.4 + gust * 5)) % w + w) % w, n = i % 5 ? 1 : 2; px(X + x, Y + y - 2, n, n, '#ffffff'); }
+  if (wet) {
+    const col = mixc('#f2faff', '#8e9cc4', e.night * .6), n = 6 + e.w.much * 7;
+    for (let i = 0; i < n; i++) { const [a, y] = falling(i, t, 50 + i % 2 * 8, w, h + 8), q = y - 4, x = ((a + q * .22 * gust) % w + w) % w; px(X + x, Y + q, 1, 3, col); }
+    for (let i = 0; i < e.w.much * 2; i++) { const q = (t * 2.3 + i * .37) % 1; q < .3 && px(X + (i * 13.1 + Math.floor(t * 2.3 + i * .37) * 7) % w, Y + 26 + i % 4, 2, 1, col); }
+  }
+  if (sky === 'fog') for (let i = 0; i < 5; i++) { c.globalAlpha = .3; const x = Math.sin(t * .12 + i * 1.9) * 9; px(X + x - 10, Y + 7 + i * 5, w + 20 - i % 2 * 12, 4, mixc('#f4f6f8', '#7a80a0', e.night)); c.globalAlpha = 1; }
+  if (sky === 'storm') { const q = t - bolt; if (q >= 0 && (q < .1 || (q > .18 && q < .3))) { c.globalAlpha = .55; px(X, Y, w, h, '#fffbe2'); c.globalAlpha = 1; [[21, 3, 2, 5], [19, 8, 3, 2], [18, 10, 2, 4], [20, 13, 3, 2], [19, 15, 2, 4], [18, 19, 1, 3]].forEach(([a, b, u, v]) => px(X + a, Y + b, u, v, '#fff27a')); } }
+  if (fall) for (let i = 0; i < fall[0]; i++) { const [a, y] = falling(i, t, fall[1] + i % 2, w, h + 4), x = ((a + Math.sin(t * .9 + i) * fall[2] + t * (s === 'winter' ? .4 : 1.6)) % w + w) % w; const col = s === 'winter' ? '#ffffff' : s === 'spring' ? T(i % 2 ? '#ffc0d4' : '#ffe3ec') : T(i % 2 ? '#ea7f45' : '#ffc65c'); px(X + x, Y + y - 2, s === 'winter' ? 1 : 2, 1, col); }
   if (s === 'summer' && e.dark > .6) for (let i = 0; i < 5; i++) { const on = Math.sin(t * 1.7 + i * 2.1); on > 0 && px(X + 6 + (i * 6.3 + Math.sin(t * .6 + i) * 3) % 26, Y + 18 + Math.sin(t * .8 + i * 1.7) * 4, 1, 1, '#eaff8a'); }
   if (s === 'winter') px(X, Y + h - 1, w, 1, T('#ffffff'));
   c.restore();
@@ -214,7 +234,7 @@ function drawPot(x) {
 function drawLight() {
   const e = env(), a = e.dark, day = 1 - a;
   c.save(); c.beginPath(); c.rect(0, 0, W, H); c.rect(19, 7, 26, 30); c.clip('evenodd');
-  if (a < .6) { c.fillStyle = mixc('#fff8dc', '#ffb88a', e.warm); c.globalAlpha = (.3 + e.warm * .12) * day; for (const o of [0, 17]) for (let y = 0; y < 17; y++) c.fillRect(30 + o + Math.round(y * .9), FLOOR + 3 + y, 14, 1); }
+  if (a < .6 && e.cover < .4) { c.fillStyle = mixc('#fff8dc', '#ffb88a', e.warm); c.globalAlpha = (.3 + e.warm * .12) * day; for (const o of [0, 17]) for (let y = 0; y < 17; y++) c.fillRect(30 + o + Math.round(y * .9), FLOOR + 3 + y, 14, 1); }
   if (e.warm > 0) { c.globalCompositeOperation = 'multiply'; c.globalAlpha = e.warm * .55; c.fillStyle = '#ffd3b4'; c.fillRect(0, 0, W, H); }
   if (a > 0) {
     c.globalAlpha = a; c.globalCompositeOperation = 'multiply'; c.fillStyle = '#a29fd8'; c.fillRect(0, 0, W, H);
@@ -419,6 +439,25 @@ Object.assign(ICONS, {
   cake: { rows: ['......R......', '.....RRR.....', '....KKKKK....', '..KKWWWWWKK..', '.KWWPWWWPWWK.', '.KPWPPWPPWPK.', '.KSSSSSSSSSK.', '.KRSRRSRRSRK.', '.KSSSSSSSSSK.', 'KKKKKKKKKKKKK', '.KLLLLLLLLLK.', '....KLLLK....', '...KKKKKKK...'], pal: { K: '#b58a80', R: '#f0697a', W: '#fffdf8', P: '#ffc0d0', S: '#f9dfa8', L: '#dff0f7' } },
   gift: { rows: ['...RR.RR.....', '..RKKRKKR....', '...RRRRR.....', '.KKKKKKKKKK..', '.KPPPRRPPPK..', '.KKKKKKKKKK..', '..KPPRRPPK...', '..KPPRRPPK...', 'KKKKKKKKKKKKK', 'KYYYYBBYYYYYK', 'KKKKKKKKKKKKK', '.KYYYBBYYYYK.', '.KYYYBBYYYYK.', '.KKKKKKKKKKK.'], pal: { K: '#b5788a', R: '#f0697a', P: '#ffd3de', B: '#7fb6e6', Y: '#fff0b8' } },
 });
+/* ---------- 음악 소품 ----------
+   벽 앞에 하나 놓는다. f는 소리가 나는 동안 도는 그림 번호(0~3). */
+const PLAYERS = {
+  radio: ['라디오', 0, '#a8706a', (r, e, p, f) => { r(4, 21, 19, 2, '#e8c79c'); r(6, 23, 2, 5, '#d3a878'); r(19, 23, 2, 5, '#d3a878'); for (let i = 0; i < 5; i++) p(19 + i, 9 - i, '#c9b7b0'); r(4, 10, 19, 11, '#f7b8b0'); r(4, 10, 19, 1, '#ffd8d0'); r(4, 20, 19, 1, '#e39a94'); e(10, 15, 4, 4, '#fff4e6'); for (const [x, y] of [[8, 14], [10, 13], [12, 14], [9, 16], [11, 16], [10, 18]]) p(x, y, '#d9b9a6'); r(16, 12, 6, 3, '#fff0c0'); r(17 + f, 12, 1, 3, '#ef6f80'); e(17, 18, 1, 1, '#fffaf2'); e(20, 18, 1, 1, '#fffaf2'); }],
+  cassette: ['카세트', 30, '#6f86a8', (r, e, p, f) => { r(5, 23, 17, 5, '#f4e2c8'); r(5, 25, 17, 1, '#e0c6a2'); p(13, 24, '#c99a6c'); p(13, 27, '#c99a6c'); r(6, 7, 15, 1, '#8ea6c8'); r(6, 8, 1, 3, '#8ea6c8'); r(20, 8, 1, 3, '#8ea6c8'); r(2, 11, 23, 12, '#a9c8ea'); r(2, 11, 23, 1, '#cfe3f7'); for (const x of [6, 21]) { e(x, 17, 3, 3, '#5f7294'); e(x, 17, f % 2 ? 2 : 1, f % 2 ? 2 : 1, '#dfeaf8'); } r(10, 15, 8, 6, '#fff4e0'); r(11, 16, 6, 3, '#ffb6c4'); p(12 + f % 2, 17, '#fff'); p(15 + f % 2, 17, '#fff'); for (const [i, col] of ['#ff9fae', '#ffe08a', '#a8dcb8', '#fff'].entries()) r(10 + i * 2, 13, 1, 1, col); }],
+  turntable: ['턴테이블', 45, '#8f6a58', (r, e, p, f) => { r(3, 15, 22, 11, '#e2b88c'); r(3, 15, 22, 1, '#f5d8b3'); r(4, 26, 2, 2, '#b98a62'); r(22, 26, 2, 2, '#b98a62'); r(5, 18, 18, 7, '#a87c5c'); for (const [i, col] of ['#f7a8b4', '#ffe3a0', '#a9cdea', '#fff3e2', '#b5dcb4', '#d3bfec', '#f7a8b4', '#fff3e2'].entries()) r(6 + i * 2, 19 + i % 2, 1, 6 - i % 2, col); r(4, 12, 20, 3, '#fff4e4'); e(11, 11, 7, 2, '#6a5f78'); e(11, 11, 4, 1, '#857a94'); e(11, 11, 2, .6, '#ff9cab'); p([5, 9, 17, 13][f], [11, 9, 11, 13][f], '#c9c0d6'); r(21, 8, 1, 4, '#b9aebf'); p(20, 9, '#b9aebf'); p(19, 10, '#b9aebf'); p(18, 10, '#ef8fa3'); }],
+  gramophone: ['축음기', 55, '#a87a4a', (r, e, p, f) => { r(6, 20, 15, 7, '#cf9a6c'); r(6, 20, 15, 1, '#eac196'); r(5, 27, 17, 1, '#b27e54'); r(9, 23, 9, 2, '#e2b083'); e(12, 19, 6, 1, '#6a5f78'); p([7, 11, 17, 13][f], 19, '#c9c0d6'); r(22, 21, 2, 1, '#b9aebf'); p(24, [20, 21, 22, 21][f], '#ef8fa3'); r(18, 13, 2, 7, '#e5b45c'); r(16, 12, 3, 2, '#e5b45c'); e(10, 8, 8, 7, '#f7d07c'); e(9, 8, 6, 5, '#ffe9b8'); e(10, 9, 3, 3, '#f2c266'); e(11, 10, 1, 1, '#b9803e'); for (const [x, y] of [[4, 4], [15, 3], [3, 12], [14, 14]]) p(x, y, '#fff6dc'); }],
+  musicbox: ['오르골', 40, '#b0788c', (r, e, p, f) => { r(8, 26, 11, 2, '#e2b9a0'); r(4, 20, 19, 6, '#ffc3d2'); r(4, 25, 19, 1, '#eea4b8'); for (let x = 6; x < 22; x += 4) p(x, 23, '#fff6e6'); e(13, 19, 9, 2, '#fff4ea'); r(24, 21, 1, 3, '#f2c766'); r(25, 21, 1, 1, '#f2c766'); r(25, 23, 1, 1, '#f2c766'); r(13, 14, 1, 5, '#ffd9c4'); e(13, 13, 5 - f % 2, 1.4, '#ffb0c6'); e(13, 12, 3, .6, '#ffdbe6'); r(12, 8, 3, 4, '#ff9db8'); e(13, 5, 2, 2, '#ffe2cf'); r(11, 3, 5, 1, '#a8705f'); e(13, 2, 1, 1, '#a8705f'); f % 2 ? (p(10, 8, '#ffd9c4'), p(16, 8, '#ffd9c4'), p(9, 7, '#ffd9c4'), p(17, 7, '#ffd9c4')) : (p(11, 6, '#ffd9c4'), p(15, 6, '#ffd9c4'), p(10, 5, '#ffd9c4'), p(16, 5, '#ffd9c4')); }],
+  bear: ['곰 스피커', 35, '#a8805c', (r, e, p, f) => { e(7, 7, 3, 3, '#edc99e'); e(20, 7, 3, 3, '#edc99e'); e(7, 7, 1, 1, '#ffc0c8'); e(20, 7, 1, 1, '#ffc0c8'); r(5, 8, 18, 19, '#edc99e'); r(4, 10, 20, 15, '#edc99e'); r(6, 27, 5, 1, '#d3a878'); r(17, 27, 5, 1, '#d3a878'); r(9, 11, 1, 2, '#7a5a4c'); r(18, 11, 1, 2, '#7a5a4c'); e(13.5, 14, 2, 1, '#fff3e0'); r(13, 13, 2, 1, '#7a5a4c'); r(6, 13, 2, 1, '#ffb9b9'); r(20, 13, 2, 1, '#ffb9b9'); e(13.5, 21, 5, 4, '#7d6a72'); e(13.5, 21, f % 2 ? 4 : 3, f % 2 ? 3 : 2.4, '#fff0dc'); e(13.5, 21, 1, 1, '#c99a86'); }],
+  jukebox: ['주크박스', 70, '#a8607a', (r, e, p, f) => { e(13, 9, 10, 9, '#ff9fb4'); r(3, 9, 21, 18, '#ff9fb4'); r(3, 27, 21, 1, '#c97a92'); e(13, 10, 7, 6, '#fff1c4'); r(6, 10, 15, 7, '#fff1c4'); e(13, 9, 4, 2, '#6a5f78'); e(13, 9, 1, .6, '#ffb0c0'); for (const [i, [x, y]] of [[4, 14], [4, 9], [7, 4], [13, 1], [19, 4], [22, 9], [22, 14]].entries()) r(x, y, 1, 2, ['#ffe98a', '#a9e4f5', '#c8f0c0', '#fff'][(i + f) % 4]); r(8, 14, 11, 2, '#f7c9d4'); for (let x = 8; x < 19; x += 2) p(x, 14, '#fff'); r(6, 19, 15, 7, '#ffe3a8'); for (let x = 7; x < 21; x += 3) r(x, 19, 1, 7, '#f0a07c'); e(13, 22, 2, 2, '#ff7f9a'); p(13, 21, '#fff'); }],
+};
+const playerArt = {};
+function player(id, f = 0) { return (playerArt[id + f] ??= giftArt([0, PLAYERS[id][2], (a, b, d) => PLAYERS[id][3](a, b, d, f)])); }
+const PLAYER_LOW = 62;
+/** 음악 소품이 놓인 자리: [왼쪽 x, 폭, 위 y, 아래 y] */
+function playerAt(id = using().music) { const s = player(id), x = (W >= 130 ? hangAt() + 14 : Math.round(W / 2) + 6) - (s.width >> 1); return [x, s.width, PLAYER_LOW - s.height, PLAYER_LOW]; }
+function drawPlayer(id) { const on = !trial && playing(), s = player(id, on ? Math.floor(time * 4) % 4 : 0), [x, w, y] = playerAt(id); px(x + 1, PLAYER_LOW - 1, w - 2, 2, 'rgba(50, 30, 30, .17)'); c.drawImage(s, x + wobble('music'), y); }
+DECO.music = { name: '음악', items: { '': ['없음', 0, () => {}], ...Object.fromEntries(Object.entries(PLAYERS).map(([id, [name, price]]) => [id, [name, price, () => drawPlayer(id)]])) } };
+ICONS.note = { rows: ['...KKKKKK', '...KKKKKK', '...K....K', '...K....K', '...K....K', '.KKK..KKK', 'KKKK.KKKK', 'KKKK.KKKK', '.KK...KK.'], pal: { K: '#b9a4ac' } };
 const BULBS = ['#f7cf5a', '#ef8b7d', '#8fd08a', '#8cc4ee'];
 const sag = x => 1 + Math.round(Math.sin((x % 28) / 28 * Math.PI) * 4);
 const rope = col => { for (let x = 0; x < W; x++) lx(x, sag(x), 1, 1, col); };
@@ -459,7 +498,7 @@ function drawRoom(t) {
     for (let i = 0; i < Math.min(4, trial ? 0 : P.water ?? 0); i++) px(sx + [22, 28, 24, 29][i], [13, 15, 8, 11][i], 2, 2, ['#ff8fa8', '#ffd84d'][i % 2]);
   }
   if (wide || u.hang) paint('hang', (wide ? Math.round((58 + sx) / 2) : sx + 14) + wobble('hang'));
-  paint('rug', r); paint('bed', r);
+  paint('rug', r); paint('bed', r); paint('music', r);
   u.prop.forEach((id, k) => { const s = thing(id), x = k ? (u.lamp === 'fire' ? W - 50 : W - 39) : u.bed === 'bed' ? 41 : 38, y = k ? 63 : 66; const z = id.startsWith('선물/') ? x - ((s.width - 13) >> 1) + (k ? -2 : 4) : x; px(z, y - 1, s.width - 1, 2, 'rgba(50, 30, 30, .17)'); c.drawImage(s, z + wobble(id), y - s.height); });
   c.fillStyle = `rgba(255, 250, 248, ${.42 - env().dark * .3})`; c.fillRect(0, 0, W, H);
 }
@@ -480,6 +519,7 @@ const CROP = { wall: [58, 3, 24, 18], floor: [60, 54, 32, 24], curtain: [6, 0, 5
 /** 가게 칸에 넣을 그림. 그 물건을 놓은 방에서 그 자리만 오려 온다. */
 function decoIcon(slot, id) {
   if (slot === 'prop') return picture(id);
+  if (slot === 'music') return id ? picture(`음악/${id}`, 1.5) : picture('note');
   const s = document.createElement('canvas'), [x, y, w, h] = (slot === 'lamp' && LAMPS[id]) || CROP[slot], keep = [S.hour, S.season]; s.width = w; s.height = h; S.hour = 'day'; lampOn = slot === 'lamp';
   const at = slot === 'wall' ? { hang: '' } : slot === 'floor' ? { rug: 'none' } : {};
   if (SCENES[id] && slot === 'wall') { const k = [c, W]; W = 116; c = document.createElement('canvas').getContext('2d'); DECO.wall.items[id][2](); [c, W] = k; s.width = 66; s.height = 46; s.getContext('2d').drawImage(MURALS[id + 116], -50, -3); s.style.width = '66px'; S.hour = keep[0]; return s; }
@@ -1059,8 +1099,10 @@ function tired() { if (!P.flu) return false; go('sneeze'); say('감기라 놀 �
 /** 한숨 자고 난 뒤. 맨바닥에서 자면 가끔 감기에 걸리고, 제자리에서 자면 조금 낫는다. */
 function slept() {
   if (pet.bed) return void nurse('nap', '푹 자고 조금 나아졌어요');
-  if (P.flu || !once('chill') || Math.random() > CHILL) return;
-  P.flu = FLU; wish = ''; pet.rest = 0; go('sneeze'); say('바닥에서 자다 감기에 걸렸어요', '', 3200); sync();
+  // 바깥이 추운 날에는 더 잘 걸린다
+  const temp = env().w?.temp ?? 20, cold = temp <= 5;
+  if (P.flu || !once('chill') || Math.random() > (temp <= 0 ? .6 : cold ? .45 : CHILL)) return;
+  P.flu = FLU; wish = ''; pet.rest = 0; go('sneeze'); say(cold ? '추운 날 바닥에서 자다 감기에 걸렸어요' : '바닥에서 자다 감기에 걸렸어요', '', 3200); sync();
 }
 /** wish: 펫이 지금 하고 싶은 것. 들어주면 하트가 찬다. jig: 흔들리는 물건, guest: 찾아온 손님 */
 let wish = '', jig = { id: '', until: 0 }, guest = null;
@@ -1090,6 +1132,7 @@ function longing() {
 }
 const BOOKS = ['간식 백과', '별자리 이야기', '용감한 양말', '바다 그림책', '구름 도감', '낮잠의 기술', '달나라 여행기', '꼬마 탐정'];
 const VIEW = { spring: '꽃을 보고 있어요', summer: '해바라기를 보고 있어요', autumn: '낙엽을 보고 있어요', winter: '눈을 보고 있어요' };
+const OUT = { rain: '빗방울을 구경하고 있어요', snow: '눈이 와서 신났어요', storm: '번개가 치나 지켜보고 있어요', fog: '안개 속을 들여다보고 있어요', cloud: '구름을 구경하고 있어요' };
 /** 소품마다 하는 일: [하는 말, 위에 올라가는 높이] */
 const TOY = {
   plant: ['잎을 세어 보고 있어요'], gift: ['상자 안이 궁금한가 봐요'], bear: ['곰 인형을 꼭 안았어요'], cactus: ['앗, 따가워요'], books: ['책더미 위에 앉았어요', 10], bowl: ['물고기랑 눈이 마주쳤어요'], toys: ['장난감을 고르고 있어요'], duck: ['오리가 꽥 하고 울었어요'], cake: ['크림만 살짝 맛봤어요'],
@@ -1106,7 +1149,8 @@ const TOY = {
 const visit = (x, then) => go('goto', { to: Math.max(14, Math.min(W - 14, x)), then });
 /** 물건을 쓰는 동안. act에 따라 움직임이 다르다 */
 const doing = (act, until, extra = {}) => go('do', { act, until, ...extra });
-function watch() { go('gaze'); if (pet.mine || once('view')) say(env().dark > .55 ? '밤하늘을 보고 있어요' : VIEW[env().season]); grant('window'); }
+function watch() { go('gaze'); if (pet.mine || once('view')) { const e = env(), w = e.w; say(OUT[w?.kind] ?? (e.dark > .55 ? '밤하늘을 보고 있어요' : w && e.season === 'winter' ? '겨울 햇살을 쬐고 있어요' : VIEW[e.season]), w ? `${w.city} ${degree(w.temp)}` : ''); } grant('window'); }
+const degree = n => `${n < 0 ? '−' : ''}${Math.abs(n)}°`;
 const fall = (n, x, y, cols, spread = 14) => { for (let i = 0; i < n; i++) bits.push({ k: 'dot', x: x + (Math.random() - .5) * spread, y: y + Math.random() * 4, vx: (Math.random() - .5) * 12, vy: 6 + Math.random() * 8, g: 9, t: -i * .12, life: 2.6, col: cols[i % cols.length] }); };
 /** self: 펫이 혼자 하는 것이면 말풍선 없이 한다 */
 const USE = {
@@ -1127,6 +1171,12 @@ const USE = {
     visit(up ? x + w / 2 : x + w + 9 > W - 12 ? x - 9 : x + w + 9, () => { jiggle(id, up ? .4 : 1.6); if (!up) pet.dir = pet.x > x ? -1 : 1; doing('toy', up ? 4 : 2.6, { up }); self || say(text); burst(5, x + w / 2, FEET - 18, WARM, 24); grant('prop'); });
   },
 };
+/** 음악 소품. 누르면 음악이 나오고 아래에 곡을 고르는 줄이 열린다. */
+USE.music = self => { const [x, w] = playerAt(); visit(x + w / 2 + (pet.x > x + w / 2 ? 20 : -20), () => { pet.dir = pet.x > x ? -1 : 1; doing('dance', self ? 4 : 5); }); };
+function useMusic() {
+  jiggle('music', .4); if (!Hook.option('bgm')) Hook.option('bgm', true); hear(); tunes(); pet.rest = 0;
+  if (S.stage && !busy() && !P.flu) USE.music();
+}
 const HANG = {
   '': () => { doing('joy', 2); jiggle('hang'); for (let i = 0; i < 4; i++) bits.push({ k: 'heart', x: hangAt() + (i - 1.5) * 6, y: 14 + (i % 2) * 4, t: -i * .15, life: 1.3 }); },
   clock: self => { const d = new Date(), h = d.getHours(); doing('joy', 2); self || say(`${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시 ${d.getMinutes()}분이에요`); },
@@ -1160,6 +1210,7 @@ function thingAt({ x, y }) {
   for (let k = u.prop.length - 1; k >= 0; k--) { const [a, w, top, low] = propAt(k); if (x >= a - 1 && x <= a + w && y >= top && y <= low + 2) return ['prop', k]; }
   if (hasShelf() && y > 3 && y < 29) { if (x >= sx - 1 && x < sx + 19) return ['book']; if (x >= sx + 19 && x < sx + 34) return ['pot']; }
   if (onLamp) return ['lamp'];
+  if (u.music) { const [a, w, top, low] = playerAt(); if (x >= a - 1 && x <= a + w && y >= Math.max(top, hasHang() && W >= 130 ? 36 : 0) && y <= low + 1) return ['music']; }
   if (hasHang() && Math.abs(x - hangAt()) < 12 && y > 7 && y < 35) return ['hang'];
   if (Math.abs(x - BED) < 20 && y > 50) return ['bed'];
   if (x > 8 && x < 56 && y > 2 && y < 45) return ['window'];
@@ -1171,10 +1222,11 @@ const GUESTS = {
   나비: { rows: [['BB.BB', 'BBKBB', '.BKB.', 'BB.BB'], ['.B.B.', '.BKB.', '.BKB.', '.B.B.']], pal: { B: '#ffb0c8', K: '#7a5a68' } },
   반딧불이: { rows: [['.Y.', 'YWY', '.Y.'], ['...', '.W.', '...']], pal: { Y: '#f6ff9a', W: '#ffffc8' } },
   낙엽: { rows: [['.RR.', 'RORR', '.RR.', '...K'], ['RR..', 'RORR', '.RRR', 'K...']], pal: { R: '#f0935a', O: '#ffc27a', K: '#a5694a' } },
+  물방울: { rows: [['..B..', '.BBB.', 'BWBBB', 'BBBBB', '.BBB.'], ['..B..', '.BBB.', '.WBB.', 'BBBBB', '.BBB.']], pal: { B: '#8fc6ee', W: '#ffffff' } },
   눈송이: { rows: [['W.W.W', '.WBW.', 'WBWBW', '.WBW.', 'W.W.W'], ['..W..', 'W.B.W', '.BWB.', 'W.B.W', '..W..']], pal: { W: '#ffffff', B: '#b9dcf5' } },
 };
 function invite() {
-  const e = env(), k = e.season === 'winter' ? '눈송이' : e.season === 'autumn' ? '낙엽' : e.dark > .55 ? (e.season === 'summer' ? '반딧불이' : '') : '나비';
+  const e = env(), k = ['rain', 'storm'].includes(e.w?.kind) ? '물방울' : e.w?.kind === 'snow' || e.season === 'winter' ? '눈송이' : e.season === 'autumn' ? '낙엽' : e.dark > .55 ? (e.season === 'summer' ? '반딧불이' : '') : '나비';
   if (k) guest = { k, x: 32, y: 20, t: 0 };
 }
 const subject = w => ((w.charCodeAt(w.length - 1) - 44032) % 28 ? '이' : '가');
@@ -1189,11 +1241,48 @@ function greet() {
   if (S.stage && !busy()) { go('happy', { mood: 'happy', next: 1.6, hop: 7 }); puff(3); if (once('guest')) { cheer(SLOW); say(`${k}${subject(k)} 놀러 왔어요`); } }
 }
 function drawGuest() { if (!guest) return; const { rows, pal } = GUESTS[guest.k], f = rows[Math.floor(time * (guest.k === '나비' ? 9 : 3)) % 2]; grid(f, Math.round(guest.x) - (f[0].length >> 1), Math.round(guest.y) - 2, pal); }
+/** 천둥번개가 치는 날. 번쩍한 뒤 조금 있다 소리가 나고 펫이 가끔 놀란다. */
+function tickStorm() {
+  if (env().w?.kind !== 'storm') return; if (nextBolt - time > 30 || !nextBolt) nextBolt = time + 5;
+  if (time < nextBolt) return; bolt = time; nextBolt = time + 10 + Math.random() * 14;
+  later(() => { if (!live()) return; thunder(); if (S.stage && ['idle', 'walk', 'gaze'].includes(pet.state) && !busy() && (once('storm') || Math.random() < .3)) { doing('fright', 1.8); bits.push({ k: 'sweat', x: pet.x + 9, y: petTop() + 3, vx: 5, vy: 8, g: 20, t: 0, life: 1 }); say('천둥에 깜짝 놀랐어요'); } }, 500 + Math.random() * 900);
+}
+/* ---------- 소리 ---------- */
+let heard = 0;
+/** 지금 바깥에서 들릴 소리 */
+function airNow() {
+  const { w, season, night } = env(), late = night > .55, calm = season === 'spring' ? (late ? 'breeze' : 'birds') : season === 'summer' ? (late ? 'cricket' : 'cicada') : season === 'autumn' && late ? 'cricket' : 'breeze';
+  if (!w) return season === 'winter' ? 'snow' : season === 'autumn' && !late ? 'wind' : calm;
+  if (w.kind === 'rain') return `rain${w.much}`; if (['storm', 'snow'].includes(w.kind)) return w.kind;
+  return w.wind >= 28 ? 'wind' : w.kind === 'fog' ? 'fog' : w.kind === 'cloud' ? 'breeze' : calm;
+}
+/** 기본 곡과 직접 넣은 곡 */
+const allSongs = () => [...Object.entries(SONGS).map(([id, s]) => ({ id, name: s.name })), ...(Hook.option('songs') || [])];
+const songList = () => { const off = Hook.option('off') || [], list = allSongs().filter(s => !off.includes(s.id)); return list.length ? list : allSongs(); };
+/** 설정과 방의 모습에 맞춰 소리를 켜고 끈다. 방이 닫히거나 화면이 가려지면 멈춘다. */
+function hear() {
+  heard = 0; const o = Hook.option, on = (live() || S.test) && !document.hidden;
+  sound({ tune: !!(on && o('bgm') && BAG.use.music), vol: +o('bgmVol'), list: songList(), box: BAG.use.music, air: on && o('amb') ? airNow() : '', airVol: +o('ambVol'), fire: BAG.use.lamp === 'fire' });
+}
+document.addEventListener('visibilitychange', () => hear());
+Listen.change = () => { const b = $('#tray .tune b'); if (b) b.textContent = playing()?.name ?? ''; };
+Listen.broken = s => { if (live()) say('재생하지 못해 다음 곡으로 넘어가요', s.name, 3000); };
+/** 방 아래에 여는 음악 줄: 곡 이름, 이전, 멈춤, 다음 */
+function tunes() {
+  const pic = d => `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="${d}"/></svg>`, on = Hook.option('bgm');
+  const key = (d, label, onclick) => { const b = el('button', { className: 'back key', innerHTML: pic(d), title: label, onclick }); b.setAttribute('aria-label', label); return b; };
+  const back = el('button', { className: 'back', onclick: () => tray(false), innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>' }); back.setAttribute('aria-label', '돌아가기');
+  const step = dir => { if (!on) { Hook.option('bgm', true); hear(); } skip(dir); tunes(); };
+  $('#shelf').classList.add('feeding');
+  $('#tray').replaceChildren(back, el('div', { className: 'tune' }, el('b', { textContent: playing()?.name ?? '멈춤' }), el('span', { textContent: PLAYERS[BAG.use.music]?.[0] ?? '' })),
+    key('M18 6v12L9 12zM6 6v12', '이전 곡', () => step(-1)), on ? key('M8 6v12M16 6v12', '멈추기', () => { Hook.option('bgm', false); hear(); tunes(); }) : key('M8 5l11 7-11 7z', '재생', () => { Hook.option('bgm', true); hear(); tunes(); }), key('M6 6v12l9-6zM18 6v12', '다음 곡', () => step(1)));
+}
 /** 물건을 쓰는 동안 매 순간 */
 function tickDo(dt) {
   const { act } = pet, every = s => Math.floor(pet.t / s) !== Math.floor((pet.t - dt) / s);
-  pet.mood = ['joy', 'warm', 'toy'].includes(act) || (act === 'look' && pet.t > .8) ? 'happy' : act === 'look' ? 'wow' : '';
+  pet.mood = act === 'fright' ? (pet.t < 1 ? 'yuck' : 'wow') : ['joy', 'warm', 'toy', 'dance'].includes(act) || (act === 'look' && pet.t > .8) ? 'happy' : act === 'look' ? 'wow' : '';
   if (act === 'preen' && every(.8)) pet.dir *= -1;
+  if (act === 'dance' && every(.55)) pet.dir *= -1;
   if (act === 'roll') pet.x = pet.from + Math.sin(pet.t / pet.until * Math.PI * 2) * 12;
   if (act === 'warm' && every(.5)) bits.push({ k: 'dot', x: W - 20 + (Math.random() - .5) * 8, y: 46, vx: -4, vy: -12, g: 0, t: 0, life: .9, col: pick1(['#ffb35c', '#ffd97a']) });
   if (act === 'water' && every(.12) && pet.t < 1.7) bits.push({ k: 'dot', x: shelfX() + 21 + Math.random() * 5, y: 8, vx: 0, vy: 12, g: 60, t: 0, life: .35, col: '#9fd4f5' });
@@ -1283,7 +1372,7 @@ function tick(dt) {
     const lull = lampSet === false && env().dark > .55;
     if (pet.rest > (lull ? 5 : 34)) lull || P.flu || Math.random() < .65 ? visit(BED, () => go('sleep', { bed: true })) : go('sleep');
     else if (P.flu && pet.t > .8 && Math.random() < dt * .22) go('sneeze');
-    else if (pet.t > pet.next && Math.random() < .24) { const k = pick1(['window', 'window', ...(hasShelf() ? ['book'] : []), ...(hasHang() ? ['hang'] : []), ...(P.flu ? [] : ['rug', ...(using().prop.length ? ['prop'] : [])])]); k === wish ? go('walk', { to: edge(W * .4) }) : USE[k](true); }
+    else if (pet.t > pet.next && Math.random() < .24) { const k = pick1(['window', 'window', ...(hasShelf() ? ['book'] : []), ...(hasHang() ? ['hang'] : []), ...(['rain', 'snow', 'storm'].includes(env().w?.kind) ? ['window', 'window'] : []), ...(P.flu ? [] : ['rug', ...(playing() && using().music ? ['music', 'music'] : []), ...(using().prop.length ? ['prop'] : [])])]); k === wish ? go('walk', { to: edge(W * .4) }) : USE[k](true); }
     else if (pet.t > pet.next) go('walk', { to: edge(W * (.25 + Math.random() * .55)) });
   } else if (st === 'sleep') {
     if (Math.floor(time / 1.3) !== Math.floor((time - dt) / 1.3)) bits.push({ k: 'z', x: pet.x + 9, y: petTop() - pet.y + 3, t: 0, life: 1.8 });
@@ -1293,7 +1382,9 @@ function tick(dt) {
     if (pet.state === 'sleep' && pet.t > (env().dark > .55 ? 40 : 22) && lampSet !== false) { pet.rest = 0; go('idle', { next: .8 }); }
   }
   if (guest) tickGuest(dt);
-  if (pet.state === 'do') pet.y = pet.act === 'toy' ? (pet.up ? Math.min(pet.up, pet.t * 90) : Math.round(Math.abs(Math.sin(pet.t * 8)) * 2)) : 0;
+  if (playing() && using().music && Math.random() < dt * .9) { const [x, w, y] = playerAt(); bits.push({ k: 'note', x: x + w / 2 + (Math.random() - .5) * 14, y: y + 4, vx: (Math.random() - .5) * 8, vy: -9, g: 0, t: 0, life: 1.8, col: pick1(['#ef8fa3', '#8fb8e6', '#e5b04c', '#9fcf9a']) }); }
+  tickStorm(); if ((heard += dt) > .5) hear();
+  if (pet.state === 'do') pet.y = pet.act === 'dance' ? Math.round(Math.abs(Math.sin(pet.t * 5.7)) * 3) : pet.act === 'fright' ? Math.round(Math.max(0, Math.sin(Math.min(1, pet.t * 3) * Math.PI)) * 7) : pet.act === 'toy' ? (pet.up ? Math.min(pet.up, pet.t * 90) : Math.round(Math.abs(Math.sin(pet.t * 8)) * 2)) : 0;
   else if (!['happy', 'wave', 'offer', 'hunt', 'held'].includes(pet.state)) pet.y = pet.state === 'sleep' && pet.bed ? LIE : 0;
   bits.forEach(b => { b.t += dt; if (b.t <= 0) return; b.x += (b.vx ?? 0) * dt; if (b.vy != null) { b.vy += (b.g ?? 0) * dt; b.y += b.vy * dt; } else b.y -= (b.k === 'crumb' ? -14 : 11) * dt; });
   bits = bits.filter(b => b.t < b.life);
@@ -1303,6 +1394,7 @@ const small = {};
 function thing(name) {
   if (small[name]) return small[name];
   if (name.startsWith('선물/')) return (small[name] = giftArt(GIFTS[name.slice(3)]));
+  if (name.startsWith('음악/')) return (small[name] = player(name.slice(3)));
   const { rows, pal } = ICONS[name], s = document.createElement('canvas'); s.width = rows[0].length; s.height = rows.length;
   const was = c; c = s.getContext('2d'); grid(rows, 0, 0, pal); c = was; return (small[name] = s);
 }
@@ -1398,11 +1490,13 @@ function drawAll() {
   if (item) { const s = thing(item.food), w = Math.ceil(s.width * item.left / 3); c.drawImage(s, 0, 0, w, s.height, Math.round(item.x - s.width / 2), Math.round(item.y - s.height / 2), w, s.height); }
   const shake = pet.state === 'yuck' && pet.t > .5 && pet.t < 1.5 ? Math.round(Math.sin(time * 24) * 1.6) : 0;
   pet.x += shake; hatch?.popped && !hatch.shown ? drawGlowPet() : drawPet(); pet.x -= shake;
+  if (env().w?.kind === 'storm' && time - bolt < .1) { c.fillStyle = 'rgba(255, 252, 230, .16)'; c.fillRect(0, 0, W, H); }
   drawDo(); drawGuest(); drawBall(); drawMail(); drawCrave();
   for (const b of bits) {
     if (b.t < 0) continue;
     if (b.k === 'heart') { grid(HEART, b.x - 2, b.y, { R: '#ef6f80' }); px(b.x - 1, b.y + 1, 1, 1, '#ffd0d3'); }
     if (b.k === 'flash') { c.fillStyle = `rgba(255, 255, 255, ${.8 * (1 - b.t / b.life)})`; c.fillRect(0, 0, W, H); }
+    if (b.k === 'note') { const x = b.x + Math.sin(b.t * 5) * 2; px(x, b.y, 1, 5, b.col); px(x + 1, b.y, 2, 1, b.col); px(x + 2, b.y + 1, 1, 1, b.col); px(x - 2, b.y + 4, 3, 2, b.col); }
     if (b.k === 'crumb') px(b.x, b.y, 1, 1, '#b98a5c');
     if (b.k === 'z') { const z = env().dark > .5 ? '#e8e6ff' : '#7a6a78'; const n = b.t > .8 ? 5 : 4; px(b.x, b.y, n, 1, z); px(b.x, b.y + n - 1, n, 1, z); for (let i = 1; i < n - 1; i++) px(b.x + n - 1 - i, b.y + i, 1, 1, z); }
     if (b.big) c.drawImage(thing('present'), 0, 0, 21, 10, Math.round(b.x) - 10, Math.round(b.y) - 4, 21, 10);
@@ -1446,13 +1540,30 @@ function stampRow(id) {
   g.style.width = 'auto'; g.style.height = '30px'; g.style.maxWidth = '34px'; g.style.objectFit = 'contain';
   return el('div', { className: 'stamps' }, ...Object.keys(FOODS).map(f => el('i', { className: e.stamps.includes(f) ? 'on' : '', title: FOODS[f][0] }, picture(f, 1))), last);
 }
+/** 음악 소품을 놓으면 음악이 켜지고, 치우면 꺼진다 */
+const placed = (slot, id) => { if (slot === 'music') { Hook.option('bgm', !!id); hear(); } };
+let dropping = '', adding = false;
 const VIEWS = {
   set() {
     const row = ([key, label]) => { const b = el('button', { onclick: () => { Hook.option(key, !Hook.option(key)); show(); } }, el('span', { textContent: label }), el('i')); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(Hook.option(key))); return b; };
     const [m = '', d = ''] = (Hook.option('birthday') || '').split('-'), pick = (n, unit, on) => { const s = el('select', { ariaLabel: `생일 ${unit}` }, el('option', { value: '', textContent: unit }), ...Array.from({ length: n }, (_, i) => el('option', { value: i + 1, textContent: `${i + 1}${unit}` }))); s.value = on; return s; };
     const month = pick(12, '월', m), day = pick(m ? new Date(2024, m, 0).getDate() : 31, '일', d);
     month.onchange = day.onchange = () => { const a = month.value, b = Math.min(day.value, a ? new Date(2024, a, 0).getDate() : 31) || ''; Hook.option('birthday', a || b ? `${a}-${b}` : ''); show(); };
-    return [el('div', { className: 'set' }, ...[['enabled', '답변을 기다리는 동안 펫 보기'], ['ask', '답변이 와도 내가 누를 때 열기']].map(row), el('div', { className: 'day' }, el('span', { textContent: '내 생일' }), el('span', {}, month, day)))];
+    const flip = (key, label, then) => { const b = row([key, label]); b.onclick = () => { Hook.option(key, !Hook.option(key)); then?.(Hook.option(key)); hear(); show(); }; return b; };
+    const slide = (key, label) => { const s = el('input', { type: 'range', min: 5, max: 100, value: Math.round(Hook.option(key) * 100), ariaLabel: label, oninput: () => { s.style.setProperty('--v', `${s.value}%`); Hook.option(key, s.value / 100); S.test = true; hear(); } }); s.style.setProperty('--v', `${s.value}%`); return el('label', { className: 'vol' }, el('span', { textContent: '크기' }), s); };
+    // 창밖 날씨
+    const place = Hook.option('place'), look = city => refresh(city, true).then(ok => { envAt = ''; S.miss = !ok; if (S.win === 'set') show(); }), now = weather(place), city = el('select', { ariaLabel: '도시' }, el('option', { value: '', textContent: '도시 고르기' }), ...Object.entries(CITIES).map(([label, list]) => el('optgroup', { label }, ...Object.keys(list).map(n => el('option', { value: n, textContent: n })))));
+    city.value = place || ''; city.onchange = () => { Hook.option('place', city.value); envAt = ''; S.miss = false; show(); if (city.value) look(city.value); };
+    const sky = [flip('weather', '창밖에 실제 날씨 보기', on => { envAt = ''; if (on && place) look(place); }), ...(Hook.option('weather') ? [el('div', { className: 'day sub' }, el('span', { textContent: now ? `${SKY[now.kind]}, ${degree(now.temp)}` : !place ? '' : S.miss ? '날씨를 받지 못했어요' : '받는 중' }), city), el('small', { textContent: '날씨 제공 Open-Meteo' })] : [])];
+    // 배경음악: 누른 곡만 돌아가며 나온다
+    const off = Hook.option('off') || [], songs = allSongs(), chip = s => {
+      const b = el('button', { textContent: dropping === s.id ? '지울까요?' : s.name, onclick: () => { if (dropping === s.id) { dropping = ''; const rest = off.filter(x => x !== s.id); Hook.option('off', songs.every(q => q === s || rest.includes(q.id)) ? [] : rest); Hook.dropSong(s.id).then(() => { hear(); if (S.win === 'set') show(); }); return; } dropping = ''; const next = off.includes(s.id) ? off.filter(x => x !== s.id) : [...off, s.id]; if (songs.every(q => next.includes(q.id))) return show(); Hook.option('off', next); hear(); show(); } }); b.setAttribute('aria-pressed', String(!off.includes(s.id)));
+      if (!s.path) return b; const x = el('button', { className: 'del', textContent: dropping === s.id ? '취소' : '×', onclick: () => { dropping = dropping === s.id ? '' : s.id; show(); } }); x.setAttribute('aria-label', `${s.name} 지우기`); return el('span', { className: 'mine' }, b, x);
+    };
+    const pickFile = el('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.ogg,.wav,.flac,.aac,.opus', multiple: true, hidden: true, onchange: async () => { if (!pickFile.files.length) return; adding = true; const files = [...pickFile.files]; show(); try { await Hook.addSongs(files); } finally { adding = false; hear(); if (S.win === 'set') show(); } } });
+    const music = [flip('bgm', '배경음악', on => { if (on && !BAG.use.music) BAG.use = { ...BAG.use, music: 'radio' }; S.test = on; }), ...(Hook.option('bgm') ? [slide('bgmVol', '배경음악 크기'), el('div', { className: 'songs' }, ...songs.map(chip), pickFile, el('button', { className: 'add', textContent: adding ? '올리는 중' : '+ 내 음악', disabled: adding, onclick: () => pickFile.click() }))] : [])];
+    const air = [flip('amb', '날씨 소리', on => { S.test = on; }), ...(Hook.option('amb') ? [slide('ambVol', '날씨 소리 크기')] : [])];
+    return [el('div', { className: 'set' }, ...[['enabled', '답변을 기다리는 동안 펫 보기'], ['ask', '답변이 와도 내가 누를 때 열기']].map(row), ...sky, ...music, ...air, el('div', { className: 'day' }, el('span', { textContent: '내 생일' }), el('span', {}, month, day)))];
   },
   dex() {
     look ??= S.stage && !S.secret ? S.id : Object.keys(PET).find(met) ?? '고양이/cheese';
@@ -1485,9 +1596,9 @@ const VIEWS = {
     const put = (use, id) => (slot === 'prop' ? { ...use, prop: use.prop.includes(id) ? use.prop.filter(x => x !== id) : [...use.prop, id].slice(-2) } : { ...use, [slot]: id });
     const view = el('div', { className: slot === 'lamp' ? 'view left' : 'view' }), use = trying == null ? BAG.use : put(BAG.use, trying), shot = roomShot(Math.round(Math.min(330, innerWidth - 40) / 1.5), use);
     view.append(shot);
-    if (trying != null) { const n = items[trying][1], id = trying, b = el('button', { className: BAG.coins < n ? 'poor' : '', onclick: () => { if (BAG.coins < n) return; BAG.coins -= n; BAG.own.add(`${slot}/${id}`); BAG.use = put(BAG.use, id); trying = null; show(); } }, picture('coin'), `${n} 사기`); view.append(b); }
+    if (trying != null) { const n = items[trying][1], id = trying, b = el('button', { className: BAG.coins < n ? 'poor' : '', onclick: () => { if (BAG.coins < n) return; BAG.coins -= n; BAG.own.add(`${slot}/${id}`); BAG.use = put(BAG.use, id); placed(slot, id); trying = null; show(); } }, picture('coin'), `${n} 사기`); view.append(b); }
     return [el('div', { className: 'stay' }, view, tabs), el('div', { className: 'six shop goods' }, ...Object.entries(items).filter(([id]) => !id.startsWith('선물/') || own(id)).map(([id, [name, n]]) => {
-      const b = el('button', { onclick: () => { if (own(id)) { BAG.use = put(BAG.use, id); trying = null; } else trying = trying === id ? null : id; show(); } }, icons[slot + id + S.id] ??= decoIcon(slot, id), name); b.append(own(id) ? el('span', { className: 'have', textContent: id.startsWith('선물/') ? '선물' : items[id][1] ? '보유' : '기본' }) : price(n));
+      const b = el('button', { onclick: () => { if (own(id)) { BAG.use = put(BAG.use, id); placed(slot, id); trying = null; } else trying = trying === id ? null : id; show(); } }, icons[slot + id + S.id] ??= decoIcon(slot, id), name); b.append(own(id) ? el('span', { className: 'have', textContent: id.startsWith('선물/') ? '선물' : items[id][1] ? '보유' : '기본' }) : price(n));
       b.setAttribute('aria-pressed', String(trying != null ? trying === id : has(id))); return b; }))];
   },
   box() {
@@ -1497,6 +1608,7 @@ const VIEWS = {
 };
 export function show(tab = S.win) {
   if (S.win && !tab) Hook.flush();
+  if (tab !== 'set' && S.test) { S.test = false; later(hear, 0); }
   S.win = tab; if (tab) theme(); $('#win').hidden = $('#veil').hidden = !tab;
   if (tab) {
     $('#coins').hidden = !P.made; $('#coins').replaceChildren(picture('coin'), String(BAG.coins));
@@ -1586,7 +1698,8 @@ export function begin(no) {
   if (!hold && !gift && !naming && !mail && !hatch) longing();
   if (P.flu && !hold && !mail) later(() => say('감기에 걸려서 기운이 없어요'), 900);
   if (S.stage && !hatch && !naming && Math.random() < .4) later(() => { if (live() && !busy()) invite(); }, 7000 + Math.random() * 9000);
-  sync(); run();
+  if (Hook.option('weather')) refresh(Hook.option('place')).then(ok => { if (ok) envAt = ''; });
+  sync(); run(); hear();
 }
 /** 답변이 도착했을 때. '직접 열기'면 방을 그대로 두고 알리기만 한다. */
 export function arrive() {
@@ -1598,7 +1711,7 @@ export function openAnswer() {
   if (!live()) return;
   const asked = mode === 'ready';
   if (hatch?.popped && !hatch.shown) reveal();
-  mode = 'text'; if (item && !item.vx) BAG.food[item.food]++; item = ball = null; tray(false);
+  mode = 'text'; hear(); if (item && !item.vx) BAG.food[item.food]++; item = ball = null; tray(false);
   if (!reading && !naming) { go('wave'); S.stage && puff(1); } sync();
   if (earned) bits.push({ k: 'pic', col: 'coin', x: pet.x + 17, y: FEET - 16, vx: 0, vy: -16, g: 0, t: 0, life: 1 });
   later(() => { Hook.release(asked); if (!reading && !naming) fold(); }, 900);
@@ -1609,14 +1722,14 @@ function fold() {
   setTimeout(() => { if ($('#den').classList.contains('gone')) close(); }, 450);
 }
 /** 답변 없이 끝났을 때(중지, 오류) */
-export function cancel() { if (mode === 'wait') { mode = 'text'; if (item && !item.vx) BAG.food[item.food]++; item = null; fold(); } }
+export function cancel() { if (mode === 'wait') { mode = 'text'; hear(); if (item && !item.vx) BAG.food[item.food]++; item = null; fold(); } }
 /** 바로 치운다. 채팅을 바꿀 때 */
 export function close() {
   if (mode === 'off') return;
   // 깨어나는 도중이거나 간식이 떨어지는 도중이면 결과만 남긴다
   if (hatch?.popped && !hatch.shown) { S.secret = false; me().met++; }
   if (item && !item.vx) BAG.food[item.food]++;
-  timers.forEach(clearTimeout); timers = []; mode = 'off'; hatch = item = ball = null; reading = naming = false;
+  timers.forEach(clearTimeout); timers = []; mode = 'off'; hear(); hatch = item = ball = null; reading = naming = false;
   $('#den').classList.add('gone'); $('#call').blur(); Hook.release(); Hook.gone(); Hook.flush();
 }
 function sync() {
@@ -1662,6 +1775,7 @@ cv.onpointerdown = (e) => {
   const [hit, k] = thingAt(p);
   if (hit === 'lamp') return useLamp();
   if (hit === 'top') return useTop(p.x);
+  if (hit === 'music') return useMusic();
   if (!S.stage || busy()) return;
   if (hit !== 'bed') pet.rest = 0;
   hit ? USE[hit](false, p, k) : go('walk', { to: edge(p.x) });
