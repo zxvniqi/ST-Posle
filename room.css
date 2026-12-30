@@ -282,14 +282,42 @@ canvas { image-rendering: pixelated; }
 .set .vol input::-moz-range-thumb { width: 17px; height: 17px; border: 0; border-radius: 50%; background: #ef8fa3; }
 .set .vol input::-moz-range-track { background: none; }
 .set > small { display: block; margin-top: -6px; padding: 0 6px 6px; font-size: 11px; opacity: .5; text-align: right; }
-.songs { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 4px 10px; }
-.set .songs button { width: auto; max-width: 190px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 11px; border-radius: 99px; background: var(--tint); font-size: 13px; opacity: .55; }
-.set .songs [aria-pressed="true"] { opacity: 1; background: var(--tint2); }
-.songs .mine { display: flex; max-width: 100%; }
-.set .songs .mine button:first-child { border-radius: 99px 0 0 99px; padding-right: 5px; }
-.set .songs .del { flex: none; padding: 5px 11px 5px 7px; border-radius: 0 99px 99px 0; }
-.set .songs .mine [aria-pressed="true"] + .del { background: var(--tint2); opacity: .8; }
-.set .songs .add { opacity: .85; background: none; font-weight: 600; }
+.set em { font-style: normal; opacity: .6; }
+.set em::after { content: '›'; margin-left: 7px; }
+.list { padding: 2px 2px 0; }
+.line { display: flex; align-items: center; min-height: 40px; border-radius: 12px; }
+.line > b { flex: 1; padding-left: 12px; font-weight: 600; }
+.line .say2 { padding: 8px 12px; opacity: .8; }
+.line .check { flex: none; display: grid; place-items: center; width: 34px; height: 40px; }
+.line .check::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: color-mix(in srgb, var(--text) 20%, transparent); transition: background .2s; }
+.line .check[aria-checked="true"]::before { background: #ef8fa3; }
+.line .name { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; height: 40px; line-height: 40px; text-align: left; }
+.line .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line .name small { flex: none; font-size: 12px; opacity: .5; }
+.line.out .name { opacity: .45; }
+.line.now { background: var(--tint); } .line.now .name span { font-weight: 700; color: #d4607a; }
+:host([data-theme="dark"]) .line.now .name span { color: #ff9db2; }
+.line .del { flex: none; width: 30px; height: 40px; font-size: 17px; opacity: .5; }
+.line .grip { flex: none; display: grid; place-items: center; width: 38px; height: 40px; opacity: .4; cursor: grab; touch-action: none; } .grip svg { width: 18px; height: 18px; }
+.line.held { background: var(--tint2); }
+.body > .add { display: block; width: 100%; padding: 10px 0 12px; font-weight: 600; opacity: .85; }
+.tray button.tune { text-align: left; }
+
+/* 재생기 */
+.mini { position: absolute; pointer-events: auto; width: 178px; font-size: 13.5px; line-height: 1.3; animation: rise2 .25s ease-out; }
+.mini[hidden] { display: none; }
+@keyframes rise2 { from { opacity: 0; transform: translateY(8px); } }
+#dancer { display: block; width: 128px; height: 88px; margin: 0 auto -7px; image-rendering: pixelated; touch-action: none; cursor: grab; }
+.deck { padding: 7px 10px 4px 14px; border-radius: 18px; background: var(--chat); box-shadow: 0 4px 18px rgba(60, 35, 45, .24); }
+:host([data-theme="dark"]) .deck { background: #2a2d35; }
+.song { display: flex; align-items: center; }
+#title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 700; line-height: 24px; }
+#off { flex: none; display: grid; place-items: center; width: 30px; height: 26px; margin-right: -6px; opacity: .55; } #off svg { width: 13px; height: 13px; }
+#seek { display: block; width: calc(100% - 4px); height: 18px; margin: 0; padding: 0; appearance: none; -webkit-appearance: none; background: linear-gradient(90deg, #ef8fa3 var(--v, 0%), color-mix(in srgb, var(--text) 16%, transparent) var(--v, 0%)) center / 100% 4px no-repeat; border: 0; }
+#seek::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px; border: 0; border-radius: 50%; background: #ef8fa3; }
+#seek::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: #ef8fa3; } #seek::-moz-range-track { background: none; }
+.keys { display: flex; justify-content: center; gap: 8px; margin-left: -4px; }
+.keys .key { display: grid; place-items: center; width: 42px; height: 32px; opacity: .8; } .keys svg { width: 19px; height: 19px; }
 
 /* 미니게임 */
 .mark2 { flex: 1; min-width: 0; line-height: 1.25; text-align: left; padding-left: 2px; align-self: center; }

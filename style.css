@@ -3,6 +3,8 @@
 .waitingpet_row > .waitingpet_den { padding: 4px 0 10px; }
 .waitingpet_den { display: block; }
 /* 실리태번은 html에 변형이 걸려 있어 fixed가 화면에 맞지 않는다. 화면에 꽉 찬 body를 기준으로 놓는다. */
+/* 재생기. 펼친 메뉴와 창보다는 아래에 둔다 */
+.waitingpet_mini { position: absolute; inset: 0; z-index: 100; pointer-events: none; }
 .waitingpet_win { position: absolute; inset: 0; z-index: 31000; pointer-events: none; }
 /* 열기 전까지 답변 칸을 접어 둔다. 폭은 그대로 두어 안쪽 화면이 크기를 잘못 재지 않는다.
    자리는 방 아래로 보내, 답변 첫머리로 옮겨 주는 확장이 화면을 움직이지 않게 한다. */

@@ -2,7 +2,7 @@
    실리태번과 만나는 일(저장, 답변 감지, 편지 고르기)은 index.js가 Hook으로 넘겨준다.
    화면은 섀도 DOM 안에 있어서 테마 CSS와 서로 영향을 주지 않는다. */
 import { CITIES, SKY, weather, refresh } from './weather.js';
-import { SONGS, Listen, sound, skip, playing, thunder } from './sound.js';
+import { SONGS, Listen, sound, skip, jump, seek, onward, progress, tempo, playing, thunder, lengthOf, startOf, stepOf } from './sound.js';
 const css = await (await fetch(new URL('./room.css', import.meta.url))).text();
 const DEN = `<div class="den gone" id="den"><div>
   <canvas class="room" id="room" aria-label="펫의 방"></canvas>
@@ -26,6 +26,12 @@ const WIN = `<div class="veil" id="veil" hidden></div>
   <div class="head" id="head"><button data-tab="dex">도감</button><button data-tab="shop">가게</button><button data-tab="closet">옷장</button><button data-tab="box">편지함</button><span class="coins" id="coins"></span><button class="x gear" data-tab="set" title="설정" aria-label="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.18-2.8l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9.9 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="x" data-tab="" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
   <div class="body" id="body"></div>
 </section>`;
+/** 방이 닫힌 뒤에도 음악을 들을 때 화면에 뜨는 재생기 */
+const MINI = `<div class="mini" id="mini" role="group" aria-label="음악 재생" hidden>
+  <canvas id="dancer" width="64" height="44" aria-label="춤추는 펫"></canvas>
+  <div class="deck"><div class="song"><button id="title" title="플레이리스트"></button><button id="off" title="음악 끄기" aria-label="음악 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <input id="seek" type="range" min="0" max="1000" value="0" aria-label="재생 위치"><div class="keys" id="keys"></div></div>
+</div>`;
 function shell(className, html) {
   const host = document.createElement('div'); host.className = className;
   host.attachShadow({ mode: 'open' }).innerHTML = `<style>${css}</style>${html}`;
@@ -34,8 +40,8 @@ function shell(className, html) {
   return host;
 }
 /** 채팅 안에 붙는 방과, 따로 여는 창 */
-export const denHost = shell('waitingpet_den', DEN), winHost = shell('waitingpet_win', WIN);
-const $ = q => denHost.shadowRoot.querySelector(q) ?? winHost.shadowRoot.querySelector(q);
+export const denHost = shell('waitingpet_den', DEN), winHost = shell('waitingpet_win', WIN), miniHost = shell('waitingpet_mini', MINI);
+const $ = q => denHost.shadowRoot.querySelector(q) ?? winHost.shadowRoot.querySelector(q) ?? miniHost.shadowRoot.querySelector(q);
 
 /* ---------- 상태 ---------- */
 /** index.js가 채워 넣는다. */
@@ -446,8 +452,26 @@ const PLAYERS = {
   cassette: ['카세트', 30, '#6f86a8', (r, e, p, f) => { r(5, 23, 17, 5, '#f4e2c8'); r(5, 25, 17, 1, '#e0c6a2'); p(13, 24, '#c99a6c'); p(13, 27, '#c99a6c'); r(6, 7, 15, 1, '#8ea6c8'); r(6, 8, 1, 3, '#8ea6c8'); r(20, 8, 1, 3, '#8ea6c8'); r(2, 11, 23, 12, '#a9c8ea'); r(2, 11, 23, 1, '#cfe3f7'); for (const x of [6, 21]) { e(x, 17, 3, 3, '#5f7294'); e(x, 17, f % 2 ? 2 : 1, f % 2 ? 2 : 1, '#dfeaf8'); } r(10, 15, 8, 6, '#fff4e0'); r(11, 16, 6, 3, '#ffb6c4'); p(12 + f % 2, 17, '#fff'); p(15 + f % 2, 17, '#fff'); for (const [i, col] of ['#ff9fae', '#ffe08a', '#a8dcb8', '#fff'].entries()) r(10 + i * 2, 13, 1, 1, col); }],
   turntable: ['턴테이블', 45, '#8f6a58', (r, e, p, f) => { r(3, 15, 22, 11, '#e2b88c'); r(3, 15, 22, 1, '#f5d8b3'); r(4, 26, 2, 2, '#b98a62'); r(22, 26, 2, 2, '#b98a62'); r(5, 18, 18, 7, '#a87c5c'); for (const [i, col] of ['#f7a8b4', '#ffe3a0', '#a9cdea', '#fff3e2', '#b5dcb4', '#d3bfec', '#f7a8b4', '#fff3e2'].entries()) r(6 + i * 2, 19 + i % 2, 1, 6 - i % 2, col); r(4, 12, 20, 3, '#fff4e4'); e(11, 11, 7, 2, '#6a5f78'); e(11, 11, 4, 1, '#857a94'); e(11, 11, 2, .6, '#ff9cab'); p([5, 9, 17, 13][f], [11, 9, 11, 13][f], '#c9c0d6'); r(21, 8, 1, 4, '#b9aebf'); p(20, 9, '#b9aebf'); p(19, 10, '#b9aebf'); p(18, 10, '#ef8fa3'); }],
   gramophone: ['축음기', 55, '#a87a4a', (r, e, p, f) => { r(6, 20, 15, 7, '#cf9a6c'); r(6, 20, 15, 1, '#eac196'); r(5, 27, 17, 1, '#b27e54'); r(9, 23, 9, 2, '#e2b083'); e(12, 19, 6, 1, '#6a5f78'); p([7, 11, 17, 13][f], 19, '#c9c0d6'); r(22, 21, 2, 1, '#b9aebf'); p(24, [20, 21, 22, 21][f], '#ef8fa3'); r(18, 13, 2, 7, '#e5b45c'); r(16, 12, 3, 2, '#e5b45c'); e(10, 8, 8, 7, '#f7d07c'); e(9, 8, 6, 5, '#ffe9b8'); e(10, 9, 3, 3, '#f2c266'); e(11, 10, 1, 1, '#b9803e'); for (const [x, y] of [[4, 4], [15, 3], [3, 12], [14, 14]]) p(x, y, '#fff6dc'); }],
-  musicbox: ['오르골', 40, '#b0788c', (r, e, p, f) => { r(8, 26, 11, 2, '#e2b9a0'); r(4, 20, 19, 6, '#ffc3d2'); r(4, 25, 19, 1, '#eea4b8'); for (let x = 6; x < 22; x += 4) p(x, 23, '#fff6e6'); e(13, 19, 9, 2, '#fff4ea'); r(24, 21, 1, 3, '#f2c766'); r(25, 21, 1, 1, '#f2c766'); r(25, 23, 1, 1, '#f2c766'); r(13, 14, 1, 5, '#ffd9c4'); e(13, 13, 5 - f % 2, 1.4, '#ffb0c6'); e(13, 12, 3, .6, '#ffdbe6'); r(12, 8, 3, 4, '#ff9db8'); e(13, 5, 2, 2, '#ffe2cf'); r(11, 3, 5, 1, '#a8705f'); e(13, 2, 1, 1, '#a8705f'); f % 2 ? (p(10, 8, '#ffd9c4'), p(16, 8, '#ffd9c4'), p(9, 7, '#ffd9c4'), p(17, 7, '#ffd9c4')) : (p(11, 6, '#ffd9c4'), p(15, 6, '#ffd9c4'), p(10, 5, '#ffd9c4'), p(16, 5, '#ffd9c4')); }],
-  bear: ['곰 스피커', 35, '#a8805c', (r, e, p, f) => { e(7, 7, 3, 3, '#edc99e'); e(20, 7, 3, 3, '#edc99e'); e(7, 7, 1, 1, '#ffc0c8'); e(20, 7, 1, 1, '#ffc0c8'); r(5, 8, 18, 19, '#edc99e'); r(4, 10, 20, 15, '#edc99e'); r(6, 27, 5, 1, '#d3a878'); r(17, 27, 5, 1, '#d3a878'); r(9, 11, 1, 2, '#7a5a4c'); r(18, 11, 1, 2, '#7a5a4c'); e(13.5, 14, 2, 1, '#fff3e0'); r(13, 13, 2, 1, '#7a5a4c'); r(6, 13, 2, 1, '#ffb9b9'); r(20, 13, 2, 1, '#ffb9b9'); e(13.5, 21, 5, 4, '#7d6a72'); e(13.5, 21, f % 2 ? 4 : 3, f % 2 ? 3 : 2.4, '#fff0dc'); e(13.5, 21, 1, 1, '#c99a86'); }],
+  musicbox: ['오르골', 40, '#a8687e', (r, e, p, f) => {
+    // 거울 달린 뚜껑을 연 상자 위에서 발레리나가 돈다
+    const put = (rows, x, y, pal) => rows.forEach((row, j) => [...row].forEach((k, i) => pal[k] && p(x + i, y + j, pal[k])));
+    r(3, 5, 21, 16, '#ffb9ca'); r(4, 4, 19, 1, '#ffb9ca'); r(6, 3, 15, 1, '#ffd3de'); r(5, 6, 17, 14, '#d8ecf8'); r(6, 5, 15, 1, '#d8ecf8');
+    for (let i = 0; i < 5; i++) { p(7 + i, 12 - i, '#f6fcff'); p(7 + i, 13 - i, '#f6fcff'); }
+    r(1, 20, 25, 8, '#ffb9ca'); r(1, 20, 25, 1, '#ffe3ea'); r(1, 27, 25, 1, '#e892a9'); r(3, 22, 21, 4, '#ffd0db'); p(12, 23, '#ef6f8c'); p(14, 23, '#ef6f8c'); r(12, 24, 3, 1, '#ef6f8c'); p(13, 25, '#ef6f8c');
+    const pal = { K: '#9a6a5c', H: '#c08a70', S: '#ffe4d2', E: '#5f4650', B: '#ffb0b4', P: '#ff8fae', T: '#fff4f8', U: '#ffc4d6', G: '#e2b9a8' }, x = 6;
+    put(['......KKK......', '......KHK......', '.....KKKKK.....', '....KHHHHHK....', f % 2 ? '....KHSSSSK....' : '....KSSSSHK....', '....KSESESK....', '.S..KBSSSBK..S.', '..S..KSSSK..S..', '...SS.PPP.SS...', '.....SPPPS.....', '...UUTTTTTUU...', '.UTTTTTTTTTTTU.', f % 2 ? '..U.UTU.UTU.U..' : '.U.UTU.UTU.UT..', '......S........', '......S........', '.....GPG.......'], x, 4, pal);
+  }],
+  bear: ['곰 스피커', 35, '#8f6548', (r, e, p, f) => {
+    // 동그란 스피커를 안고 앉은 곰 인형
+    const A = '#f0cda2', L = '#fbe3c4', D = '#d9ab7c';
+    e(6, 5, 3, 3, A); e(20, 5, 3, 3, A); 
+    e(13, 21, 8, 7, A); e(6, 27, 4, 2, A); e(20, 27, 4, 2, A); r(3, 27, 3, 2, L); r(21, 27, 3, 2, L); p(4, 27, '#ffb9c0'); p(22, 27, '#ffb9c0');
+    e(13, 10, 10, 7, A); for (const x of [5, 20]) { r(x, 3, 2, 2, '#ffb9c0'); } for (let i = 7; i < 20; i++) p(i, 17, D);
+    e(13, 12, 3, 2, '#fff6e8'); r(12, 11, 3, 1, '#6d4c40'); p(13, 12, '#6d4c40'); p(12, 13, '#a87a66'); p(14, 13, '#a87a66');
+    r(7, 9, 2, 2, '#5b4038'); r(18, 9, 2, 2, '#5b4038'); r(4, 12, 3, 1, '#ffb0b0'); r(20, 12, 3, 1, '#ffb0b0');
+    e(13, 22, 6, 5, '#8fc3e6'); e(13, 22, 5, 4, '#5f7c9c'); e(13, 22, f % 2 ? 4 : 3, f % 2 ? 3 : 2, '#86a6c6'); e(13, 22, 1, 1, '#eef8ff'); r(10, 18, 3, 1, '#c8e6f8');
+    e(6, 21, 2, 2, A); e(20, 21, 2, 2, A); r(5, 23, 3, 1, D); r(19, 23, 3, 1, D);
+  }],
   jukebox: ['주크박스', 70, '#a8607a', (r, e, p, f) => { e(13, 9, 10, 9, '#ff9fb4'); r(3, 9, 21, 18, '#ff9fb4'); r(3, 27, 21, 1, '#c97a92'); e(13, 10, 7, 6, '#fff1c4'); r(6, 10, 15, 7, '#fff1c4'); e(13, 9, 4, 2, '#6a5f78'); e(13, 9, 1, .6, '#ffb0c0'); for (const [i, [x, y]] of [[4, 14], [4, 9], [7, 4], [13, 1], [19, 4], [22, 9], [22, 14]].entries()) r(x, y, 1, 2, ['#ffe98a', '#a9e4f5', '#c8f0c0', '#fff'][(i + f) % 4]); r(8, 14, 11, 2, '#f7c9d4'); for (let x = 8; x < 19; x += 2) p(x, 14, '#fff'); r(6, 19, 15, 7, '#ffe3a8'); for (let x = 7; x < 21; x += 3) r(x, 19, 1, 7, '#f0a07c'); e(13, 22, 2, 2, '#ff7f9a'); p(13, 21, '#fff'); }],
 };
 const playerArt = {};
@@ -1253,32 +1277,84 @@ function tickStorm() {
 let heard = 0;
 /** 지금 바깥에서 들릴 소리 */
 function airNow() {
+  // 맑고 흐린 날에는 바람과 풍경 소리만 가끔 난다
   const { w, season, night } = env(), late = night > .55, calm = season === 'spring' ? (late ? 'breeze' : 'birds') : season === 'summer' ? (late ? 'cricket' : 'cicada') : season === 'autumn' && late ? 'cricket' : 'breeze';
   if (!w) return season === 'winter' ? 'snow' : season === 'autumn' && !late ? 'wind' : calm;
   if (w.kind === 'rain') return `rain${w.much}`; if (['storm', 'snow'].includes(w.kind)) return w.kind;
   return w.wind >= 28 ? 'wind' : w.kind === 'fog' ? 'fog' : w.kind === 'cloud' ? 'breeze' : calm;
 }
 /** 기본 곡과 직접 넣은 곡 */
-const allSongs = () => [...Object.entries(SONGS).map(([id, s]) => ({ id, name: s.name })), ...(Hook.option('songs') || [])];
+const allSongs = () => {
+  const order = Hook.option('order') || [], at = s => { const i = order.indexOf(s.id); return i < 0 ? 999 : i; };
+  return [...Object.entries(SONGS).map(([id, s]) => ({ id, name: s.name })), ...(Hook.option('songs') || [])].sort((a, b) => at(a) - at(b));
+};
 const songList = () => { const off = Hook.option('off') || [], list = allSongs().filter(s => !off.includes(s.id)); return list.length ? list : allSongs(); };
-/** 설정과 방의 모습에 맞춰 소리를 켜고 끈다. 방이 닫히거나 화면이 가려지면 멈춘다. */
+/** 방이나 창이 닫혀도 계속 듣는 중인지. away는 재생기를 직접 껐거나 아직 방에서 음악을 튼 적이 없을 때 */
+let away = true;
+/** 설정과 방의 모습에 맞춰 소리를 켜고 끈다. 방이 닫히면 '계속 듣기'일 때만 음악이 이어지고, 화면이 가려지면 멈춘다. */
 function hear() {
-  heard = 0; const o = Hook.option, on = (live() || S.test) && !document.hidden;
-  sound({ tune: !!(on && o('bgm') && BAG.use.music), vol: +o('bgmVol'), list: songList(), box: BAG.use.music, air: on && o('amb') ? airNow() : '', airVol: +o('ambVol'), fire: BAG.use.lamp === 'fire' });
+  heard = 0; const o = Hook.option, open = live() || S.test, on = open && !document.hidden, can = o('enabled') && BAG.use.music;
+  if (open && o('bgm') && BAG.use.music) away = false; if (!open && !(o('keep') && can)) away = true;
+  const rest = !open && !away; if (rest && !document.hidden && P.v) partner = P;
+  sound({ tune: !!((on || (rest && !document.hidden)) && o('bgm') && BAG.use.music), vol: +o('bgmVol'), list: songList(), last: o('last'), box: BAG.use.music, air: on && o('amb') ? airNow() : '', airVol: +o('ambVol'), fire: BAG.use.lamp === 'fire' });
+  mini(rest);
 }
 document.addEventListener('visibilitychange', () => hear());
-Listen.change = () => { const b = $('#tray .tune b'); if (b) b.textContent = playing()?.name ?? ''; };
+Listen.change = s => { if (s) Hook.option('last', s.id); const b = $('#tray .tune b'); if (b) b.textContent = s?.name ?? ''; keysAt = ''; if (S.win === 'songs') show(); };
 Listen.broken = s => { if (live()) say('재생하지 못해 다음 곡으로 넘어가요', s.name, 3000); };
-/** 방 아래에 여는 음악 줄: 곡 이름, 이전, 멈춤, 다음 */
-function tunes() {
+/** 이전, 재생과 멈춤, 다음 버튼. 멈춰 있을 때 곡을 넘기면 켜면서 넘긴다. */
+function songKeys(then) {
   const pic = d => `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="${d}"/></svg>`, on = Hook.option('bgm');
   const key = (d, label, onclick) => { const b = el('button', { className: 'back key', innerHTML: pic(d), title: label, onclick }); b.setAttribute('aria-label', label); return b; };
-  const back = el('button', { className: 'back', onclick: () => tray(false), innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>' }); back.setAttribute('aria-label', '돌아가기');
-  const step = dir => { if (!on) { Hook.option('bgm', true); hear(); } skip(dir); tunes(); };
-  $('#shelf').classList.add('feeding');
-  $('#tray').replaceChildren(back, el('div', { className: 'tune' }, el('b', { textContent: playing()?.name ?? '멈춤' }), el('span', { textContent: PLAYERS[BAG.use.music]?.[0] ?? '' })),
-    key('M18 6v12L9 12zM6 6v12', '이전 곡', () => step(-1)), on ? key('M8 6v12M16 6v12', '멈추기', () => { Hook.option('bgm', false); hear(); tunes(); }) : key('M8 5l11 7-11 7z', '재생', () => { Hook.option('bgm', true); hear(); tunes(); }), key('M6 6v12l9-6zM18 6v12', '다음 곡', () => step(1)));
+  const play = v => { Hook.option('bgm', v); hear(); }, step = dir => { if (!on) play(true); skip(dir); then(); };
+  return [key('M18 6v12L9 12zM6 6v12', '이전 곡', () => step(-1)), key(on ? 'M8 6v12M16 6v12' : 'M8 5l11 7-11 7z', on ? '멈추기' : '재생', () => { play(!on); then(); }), key('M6 6v12l9-6zM18 6v12', '다음 곡', () => step(1))];
 }
+/** 방 아래에 여는 음악 줄: 곡 이름, 이전, 멈춤, 다음. 곡 이름을 누르면 플레이리스트가 열린다. */
+function tunes() {
+  const back = el('button', { className: 'back', onclick: () => tray(false), innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>' }); back.setAttribute('aria-label', '돌아가기');
+  $('#shelf').classList.add('feeding');
+  $('#tray').replaceChildren(back, el('button', { className: 'tune', title: '플레이리스트', onclick: () => show('songs') }, el('b', { textContent: playing()?.name ?? '멈춤' }), el('span', { textContent: PLAYERS[BAG.use.music]?.[0] ?? '' })), ...songKeys(tunes));
+}
+
+/* ---------- 재생기 ----------
+   방이 닫힌 뒤 춤추는 펫과 재생바가 화면에 뜬다. 펫을 끌면 자리를 옮길 수 있다. */
+let partner = null, keysAt = '', dancing = false, notes = [], beatAt = 0, lastDance = 0, nudge = null, seeking = false;
+const NOTE = [['.KK', '.K.', '.K.', 'KK.', 'KK.'], ['.KKKK', '.K..K', '.K..K', 'KK.KK', 'KK.KK']], NOTE_COLORS = ['#ef8fa3', '#8fb8ea', '#f2b95c', '#9ccb8c', '#b79be0'];
+function mini(on) {
+  const box = $('#mini'); if (on === !box.hidden) return; if (!on) { box.hidden = true; return; }
+  theme(); box.hidden = false; keysAt = ''; notes = []; $('#title').textContent = playing()?.name ?? ''; $('#keys').replaceChildren(...songKeys(() => { keysAt = ''; })); spot(); if (!dancing) { dancing = true; lastDance = performance.now(); requestAnimationFrame(dance); }
+}
+/** 재생기를 화면 안에 놓는다. 처음에는 입력창 위 오른쪽 */
+function spot(at = Hook.option('miniAt')) {
+  const box = $('#mini'); if (box.hidden) return; const all = miniHost.getBoundingClientRect(), w = all.width - box.offsetWidth, h = all.height - box.offsetHeight, foot = (document.getElementById('send_form')?.getBoundingClientRect().top || all.bottom) - all.top;
+  const [x, y] = at?.length === 2 ? [at[0] * w, at[1] * h] : [w - 10, foot - box.offsetHeight - 10]; box.style.left = `${Math.round(Math.max(4, Math.min(w - 4, x)))}px`; box.style.top = `${Math.round(Math.max(4, Math.min(h - 4, y)))}px`;
+}
+addEventListener('resize', () => spot());
+function dance(now) {
+  if ($('#mini').hidden) { dancing = false; return; } requestAnimationFrame(dance);
+  const dt = Math.min(.1, (now - lastDance) / 1000); if (dt < 1 / 32) return; lastDance = now;
+  const song = playing(), on = !!song, [at, all] = progress(), key = [Hook.option('bgm'), song?.id].join();
+  if (key !== keysAt) { keysAt = key; if (on) $('#title').textContent = song.name; $('#keys').replaceChildren(...songKeys(() => { keysAt = ''; })); }
+  if (!seeking) { const s = $('#seek'), v = all ? Math.min(1, at / all) : 0; s.value = Math.round(v * 1000); s.style.setProperty('--v', `${v * 100}%`); s.disabled = !all; }
+  if (on) beatAt += dt / tempo();
+  drawDancer($('#dancer').getContext('2d'), on, dt);
+}
+/** 두 박씩 좌우로 옮겨 가며 통통 뛴다. 몸은 통째로 움직인다. */
+function drawDancer(q, on, dt) {
+  const who = partner ?? P, w = 64, h = 44, k = beatAt % 4, hop = on ? Math.round(Math.abs(Math.sin(beatAt * Math.PI)) * 4) : 0, x = 32 + (on ? Math.round(Math.sin(beatAt * Math.PI / 2) * 4) : 0), foot = h - 3;
+  q.imageSmoothingEnabled = false; q.clearRect(0, 0, w, h); q.fillStyle = 'rgba(50, 30, 30, .2)'; const r = (who.stage === 2 ? 8 : 6) - (hop >> 1); q.fillRect(x - r, foot, r * 2, 1); q.fillRect(x - r + 1, foot + 1, r * 2 - 2, 1);
+  const art = who.stage ? petFrame(who.id, { pose: 'sit', f: 0, mood: on ? 'happy' : 'open', baby: who.stage === 1, wear: who.stage === 1 ? '' : who.wear.join('.') }) : eggFrame(groupOf(who.id), Math.min(2, who.crack || 0)); q.drawImage(art, x - OX, foot - OY - hop);
+  if (on && Math.floor(beatAt) !== Math.floor(beatAt - dt / tempo())) notes.push({ x: x + (Math.floor(k) % 2 ? 13 : -15), y: foot - 16, side: Math.floor(k) % 2 ? 1 : -1, t: 0, n: NOTE[Math.floor(Math.random() * 2)], col: NOTE_COLORS[Math.floor(Math.random() * 5)] });
+  for (const b of notes) { b.t += dt; const nx = Math.round(b.x + b.side * b.t * 4 + Math.sin(b.t * 4) * 2), ny = Math.round(b.y - b.t * 13); q.globalAlpha = Math.min(1, (1.8 - b.t) * 1.6); q.fillStyle = b.col; b.n.forEach((row, j) => [...row].forEach((c, i) => c === 'K' && q.fillRect(nx + i, ny + j, 1, 1))); q.globalAlpha = 1; }
+  notes = notes.filter(b => b.t < 1.75);
+}
+$('#off').onclick = () => { away = true; hear(); };
+$('#title').onclick = () => show('songs');
+$('#seek').oninput = e => { seeking = true; e.target.style.setProperty('--v', `${e.target.value / 10}%`); };
+$('#seek').onchange = e => { seeking = false; seek(e.target.value / 1000); };
+$('#dancer').onpointerdown = e => { const q = $('#mini').getBoundingClientRect(); nudge = [e.clientX - q.x, e.clientY - q.y]; try { e.target.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ } };
+$('#dancer').onpointermove = e => { if (!nudge) return; const box = $('#mini'), all = miniHost.getBoundingClientRect(), at = [(e.clientX - nudge[0] - all.x) / Math.max(1, all.width - box.offsetWidth), (e.clientY - nudge[1] - all.y) / Math.max(1, all.height - box.offsetHeight)].map(v => Math.max(0, Math.min(1, v))); Hook.option('miniAt', at); spot(at); };
+$('#dancer').onpointerup = $('#dancer').onpointercancel = () => { if (nudge) { nudge = null; Hook.flush(); } };
 /** 물건을 쓰는 동안 매 순간 */
 function tickDo(dt) {
   const { act } = pet, every = s => Math.floor(pet.t / s) !== Math.floor((pet.t - dt) / s);
@@ -1557,15 +1633,31 @@ const VIEWS = {
     const place = Hook.option('place'), look = city => refresh(city, true).then(ok => { envAt = ''; S.miss = !ok; if (S.win === 'set') show(); }), now = weather(place), city = el('select', { ariaLabel: '도시' }, el('option', { value: '', textContent: '도시 고르기' }), ...Object.entries(CITIES).map(([label, list]) => el('optgroup', { label }, ...Object.keys(list).map(n => el('option', { value: n, textContent: n })))));
     city.value = place || ''; city.onchange = () => { Hook.option('place', city.value); envAt = ''; S.miss = false; show(); if (city.value) look(city.value); };
     const sky = [flip('weather', '창밖에 실제 날씨 보기', on => { envAt = ''; if (on && place) look(place); }), ...(Hook.option('weather') ? [el('div', { className: 'day sub' }, el('span', { textContent: now ? `${SKY[now.kind]}, ${degree(now.temp)}` : !place ? '' : S.miss ? '날씨를 받지 못했어요' : '받는 중' }), city), el('small', { textContent: '날씨 제공 Open-Meteo' })] : [])];
-    // 배경음악: 누른 곡만 돌아가며 나온다
-    const off = Hook.option('off') || [], songs = allSongs(), chip = s => {
-      const b = el('button', { textContent: dropping === s.id ? '지울까요?' : s.name, onclick: () => { if (dropping === s.id) { dropping = ''; const rest = off.filter(x => x !== s.id); Hook.option('off', songs.every(q => q === s || rest.includes(q.id)) ? [] : rest); Hook.dropSong(s.id).then(() => { hear(); if (S.win === 'set') show(); }); return; } dropping = ''; const next = off.includes(s.id) ? off.filter(x => x !== s.id) : [...off, s.id]; if (songs.every(q => next.includes(q.id))) return show(); Hook.option('off', next); hear(); show(); } }); b.setAttribute('aria-pressed', String(!off.includes(s.id)));
-      if (!s.path) return b; const x = el('button', { className: 'del', textContent: dropping === s.id ? '취소' : '×', onclick: () => { dropping = dropping === s.id ? '' : s.id; show(); } }); x.setAttribute('aria-label', `${s.name} 지우기`); return el('span', { className: 'mine' }, b, x);
-    };
-    const pickFile = el('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.ogg,.wav,.flac,.aac,.opus', multiple: true, hidden: true, onchange: async () => { if (!pickFile.files.length) return; adding = true; const files = [...pickFile.files]; show(); try { await Hook.addSongs(files); } finally { adding = false; hear(); if (S.win === 'set') show(); } } });
-    const music = [flip('bgm', '배경음악', on => { if (on && !BAG.use.music) BAG.use = { ...BAG.use, music: 'radio' }; S.test = on; }), ...(Hook.option('bgm') ? [slide('bgmVol', '배경음악 크기'), el('div', { className: 'songs' }, ...songs.map(chip), pickFile, el('button', { className: 'add', textContent: adding ? '올리는 중' : '+ 내 음악', disabled: adding, onclick: () => pickFile.click() }))] : [])];
+    const music = [flip('bgm', '배경음악', on => { if (on && !BAG.use.music) BAG.use = { ...BAG.use, music: 'radio' }; S.test = on; }), ...(Hook.option('bgm') ? [slide('bgmVol', '배경음악 크기'), el('button', { className: 'more', onclick: () => show('songs') }, el('span', { textContent: '플레이리스트' }), el('em', { textContent: `${songList().length}곡` })), flip('keep', '방이 닫혀도 계속 듣기')] : [])];
     const air = [flip('amb', '날씨 소리', on => { S.test = on; }), ...(Hook.option('amb') ? [slide('ambVol', '날씨 소리 크기')] : [])];
     return [el('div', { className: 'set' }, ...[['enabled', '답변을 기다리는 동안 펫 보기'], ['ask', '답변이 와도 내가 누를 때 열기']].map(row), ...sky, ...music, ...air, el('div', { className: 'day' }, el('span', { textContent: '내 생일' }), el('span', {}, month, day)))];
+  },
+  /** 위에서부터 차례로 나오고, 끝까지 가면 처음으로 돌아간다. 이름을 누르면 바로 틀고, 동그라미로 넣고 뺀다. */
+  songs() {
+    const off = Hook.option('off') || [], songs = allSongs(), now = playing()?.id, clock = s => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
+    const start = id => { if (!BAG.use.music) BAG.use = { ...BAG.use, music: 'radio' }; Hook.option('off', (Hook.option('off') || []).filter(x => x !== id)); if (!live() && $('#mini').hidden) S.test = true; Hook.option('bgm', true); hear(); if (playing()?.id !== id) jump(id); if ($('#tray .tune')) tunes(); show(); };
+    const line = s => {
+      const song = SONGS[s.id], on = !off.includes(s.id), li = el('div', { className: `line${on ? '' : ' out'}${s.id === now ? ' now' : ''}` }); li.dataset.id = s.id;
+      if (dropping === s.id) { li.append(el('b', { textContent: '지울까요?' }), el('button', { className: 'say2', textContent: '지우기', onclick: () => { dropping = ''; Hook.option('off', off.filter(x => x !== s.id)); Hook.dropSong(s.id).then(() => { hear(); if (S.win === 'songs') show(); }); } }), el('button', { className: 'say2', textContent: '취소', onclick: () => { dropping = ''; show(); } })); return li; }
+      const check = el('button', { className: 'check', onclick: () => { const next = on ? [...off, s.id] : off.filter(x => x !== s.id); if (songs.every(q => next.includes(q.id))) return; Hook.option('off', next); hear(); show(); } }); check.setAttribute('role', 'checkbox'); check.setAttribute('aria-checked', String(on)); check.setAttribute('aria-label', `${s.name} 넣기`);
+      const name = el('button', { className: 'name', onclick: () => start(s.id) }, el('span', { textContent: s.name }), el('small', { textContent: song ? clock((lengthOf(song) - startOf(song)) * stepOf(song)) : '' }));
+      const grip = el('span', { className: 'grip', title: '끌어서 순서 바꾸기', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9h12M6 15h12"/></svg>' });
+      grip.onpointerdown = e => { e.preventDefault(); try { grip.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ } li.classList.add('held'); };
+      grip.onpointermove = e => {
+        if (!li.classList.contains('held')) return; const box = li.parentElement, body = $('#body').getBoundingClientRect();
+        const next = [...box.querySelectorAll('.line')].filter(x => x !== li).find(x => { const q = x.getBoundingClientRect(); return e.clientY < q.y + q.height / 2; }); if (next !== li.nextElementSibling) box.insertBefore(li, next ?? null);
+        if (e.clientY > body.bottom - 24) $('#body').scrollTop += 6; else if (e.clientY < body.top + 24) $('#body').scrollTop -= 6;
+      };
+      grip.onpointerup = grip.onpointercancel = () => { if (!li.classList.contains('held')) return; li.classList.remove('held'); Hook.option('order', [...li.parentElement.querySelectorAll('.line')].map(x => x.dataset.id)); hear(); show(); };
+      li.append(check, name); if (s.path) { const x = el('button', { className: 'del', textContent: '×', onclick: () => { dropping = s.id; show(); } }); x.setAttribute('aria-label', `${s.name} 지우기`); li.append(x); } li.append(grip); return li;
+    };
+    const pickFile = el('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.ogg,.wav,.flac,.aac,.opus', multiple: true, hidden: true, onchange: async () => { if (!pickFile.files.length) return; adding = true; const files = [...pickFile.files]; show(); try { await Hook.addSongs(files); } finally { adding = false; hear(); if (S.win === 'songs') show(); } } });
+    return [el('div', { className: 'list' }, ...songs.map(line)), pickFile, el('button', { className: 'add', textContent: adding ? '올리는 중' : '+ 내 음악', disabled: adding, onclick: () => pickFile.click() })];
   },
   dex() {
     look ??= S.stage && !S.secret ? S.id : Object.keys(PET).find(met) ?? '고양이/cheese';
@@ -1610,7 +1702,8 @@ const VIEWS = {
 };
 export function show(tab = S.win) {
   if (S.win && !tab) Hook.flush();
-  if (tab !== 'set' && S.test) { S.test = false; later(hear, 0); }
+  // 플레이리스트에서는 방이 없어도 고른 곡을 들어 볼 수 있다
+  if (!['set', 'songs'].includes(tab) && S.test) { S.test = false; setTimeout(hear, 0); }
   S.win = tab; if (tab) theme(); $('#win').hidden = $('#veil').hidden = !tab;
   if (tab) {
     $('#coins').hidden = !P.made; $('#coins').replaceChildren(picture('coin'), String(BAG.coins));
@@ -1701,7 +1794,7 @@ export function begin(no) {
   if (P.flu && !hold && !mail) later(() => say('감기에 걸려서 기운이 없어요'), 900);
   if (S.stage && !hatch && !naming && Math.random() < .4) later(() => { if (live() && !busy()) invite(); }, 7000 + Math.random() * 9000);
   if (Hook.option('weather')) refresh(Hook.option('place')).then(ok => { if (ok) envAt = ''; });
-  sync(); run(); hear();
+  onward(); sync(); run(); hear();
 }
 /** 답변이 도착했을 때. '직접 열기'면 방을 그대로 두고 알리기만 한다. */
 export function arrive() {
@@ -1747,7 +1840,7 @@ function sync() {
 /** 실리태번 테마의 글자색과 말풍선 색을 따른다. */
 export function theme() {
   const { text, chat, quote, dark } = Hook.colors();
-  for (const host of [denHost, winHost]) { host.dataset.theme = dark ? 'dark' : 'light'; for (const [k, v] of Object.entries({ text, chat, quote })) v && host.style.setProperty(`--${k}`, v); }
+  for (const host of [denHost, winHost, miniHost]) { host.dataset.theme = dark ? 'dark' : 'light'; for (const [k, v] of Object.entries({ text, chat, quote })) v && host.style.setProperty(`--${k}`, v); }
 }
 
 /* ---------- 미니게임 ----------
