@@ -160,11 +160,12 @@ canvas { image-rendering: pixelated; }
 .paper button { height: 32px; padding: 0 16px; }
 .paper button[data-do="keep"], #record button:first-child { color: #fff; background: color-mix(in srgb, var(--deep) 88%, #fff); }
 .paper [data-do="fold"] { color: var(--ink); }
-.paper em { display: none; }
-.paper.note em, .paper.note small { z-index: 1; font: 15px/1.5 "Gowun Batang", "Nanum Myeongjo", "Noto Serif KR", Batang, serif; }
-.paper.note em:not(:empty) { display: block; overflow: hidden; margin: 5px 14px 0; text-overflow: ellipsis; white-space: nowrap; }
-.paper.note p { justify-content: flex-start; margin: 0 14px; padding: 0; text-align: left; font-size: 15px; line-height: 1.6; }
-.paper.note small { margin: 0 14px 15px; color: inherit; opacity: 1; text-align: right; }
+.paper.note p { display: flex; min-height: 0; margin: 2px 0 15px; padding: 0 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; text-align: left; font-size: 15px; line-height: 1.6; }
+.paper.note p.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 34px), transparent); mask-image: linear-gradient(#000 calc(100% - 34px), transparent); }
+.paper.note p > span { width: 100%; margin: auto; padding: 5px 0 3px; white-space: pre-line; }
+.paper.note em { display: block; overflow: hidden; margin-bottom: 5px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.paper.note b { display: block; margin-top: 5px; font-weight: 400; text-align: right; }
+.paper.note small { display: none; }
 #record { padding: 18px 30px 13px; }
 #record h3 { justify-content: center; gap: 4px; margin: 0; font-size: 16.5px; white-space: nowrap; }
 #record h3 canvas { width: 54px; margin: -4px 0 -2px -10px; transform: none; }
@@ -208,8 +209,9 @@ canvas { image-rendering: pixelated; }
 .about .slots { gap: 1px; } .about .slots button { padding: 4px 9px; }
 .dex button { height: 62px; }
 .box { display: grid; gap: 6px; }
-.box .note { display: flex; align-items: center; } .box .note > canvas { flex: none; margin: 0 -15px; }
-.box button, .box .note { gap: 13px; padding: 10px 13px; border-radius: 14px; background: var(--tint); }
+.box .note > canvas { width: auto; margin: 0 -15px; }
+.box .note span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: pre-line; } .box .note[aria-expanded="true"] span { display: block; }
+.box button { gap: 13px; padding: 10px 13px; border-radius: 14px; background: var(--tint); }
 .box button:active { background: var(--tint2); }
 @media (max-width: 350px) {
   .paper { padding-left: 22px; padding-right: 22px; } .paper::after { left: 10px; right: 10px; } .paper p { font-size: 15.5px; }

@@ -21,7 +21,7 @@ const DEN = `<div class="den gone" id="den"><div>
     <div class="tray" id="tray"></div>
   </div>
   <div class="paper" id="record" hidden></div>
-  <div class="paper" id="paper" hidden><em></em><p></p><small></small><div><button data-do="keep">간직하기</button><button data-do="fold">그냥 접기</button></div></div>
+  <div class="paper" id="paper" hidden><p></p><small></small><div><button data-do="keep">간직하기</button><button data-do="fold">그냥 접기</button></div></div>
 </div></div>`;
 /** 플레이리스트 아이콘 */
 const LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h15M4 11.5h8M4 17h6"/><path d="M17.5 17.5v-7l3.5 1.2"/><circle cx="15.6" cy="17.6" r="1.9"/></svg>';
@@ -1717,8 +1717,13 @@ function drawAll() {
 function openMail() {
   const m = mail; reading = true;
   const p = $('#paper'); p.hidden = false; p.className = 'paper';
-  p.classList.toggle('note', !!m.pet); p.querySelector('em').textContent = m.pet && m.to ? `${m.to}에게` : '';
-  p.querySelector('p').textContent = m.text; p.querySelector('small').textContent = m.pet ? `${m.who}${/[가-힣]$/.test(m.who) ? subject(m.who) : ''}` : `${m.no}번째 답변에서`;
+  p.classList.toggle('note', !!m.pet); const text = p.querySelector('p'); text.onscroll = null; text.className = '';
+  text.textContent = m.text; p.querySelector('small').textContent = m.pet ? '' : `${m.no}번째 답변에서`;
+  // 펫이 쓴 편지는 길면 편지지 안에서 밀어 읽는다. 아래에 더 있으면 끝이 흐려진다
+  if (m.pet) {
+    text.replaceChildren(el('span', {}, ...(m.to ? [el('em', { textContent: `${m.to}에게` })] : []), m.text, el('b', { textContent: `${m.who}${/[가-힣]$/.test(m.who) ? subject(m.who) : ''}` })));
+    text.scrollTop = 0; text.onscroll = () => text.classList.toggle('more', text.scrollHeight - text.scrollTop - text.clientHeight > 4); text.onscroll();
+  }
   p.querySelector('canvas')?.remove(); p.prepend(picture('seal'));
 }
 function closeMail(keep) {
@@ -1869,7 +1874,7 @@ const VIEWS = {
   },
   box() {
     if (!B.box.length) return [el('div', { className: 'empty', textContent: '아직 간직한 편지가 없어요' })];
-    return [el('div', { className: 'box' }, ...B.box.map(m => m.pet ? el('div', { className: 'note' }, portrait(m.pet, 2, 30, 30), el('div', {}, m.text, el('small', { textContent: `${m.who}, ${m.when}` }))) : el('button', { title: '그 장면 보기', onclick: () => { show(''); Hook.visit(m); } }, picture('letter'), el('div', {}, m.text, el('small', { textContent: `${m.who ? `${m.who}, ` : ''}${m.no}번째 답변` })))))];
+    return [el('div', { className: 'box' }, ...B.box.map(m => m.pet ? el('button', { className: 'note', ariaExpanded: 'false', onclick: e => { const b = e.currentTarget; b.ariaExpanded = String(b.ariaExpanded !== 'true'); const box = $('#body'), over = b.getBoundingClientRect().bottom + 12 - box.getBoundingClientRect().bottom; if (over > 0) box.scrollTop += over; } }, portrait(m.pet, 2, 30, 30), el('div', {}, el('span', { textContent: m.text }), el('small', { textContent: `${m.who}, ${m.when}` }))) : el('button', { title: '그 장면 보기', onclick: () => { show(''); Hook.visit(m); } }, picture('letter'), el('div', {}, m.text, el('small', { textContent: `${m.who ? `${m.who}, ` : ''}${m.no}번째 답변` })))))];
   },
 };
 export function show(tab = S.win) {
