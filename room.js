@@ -2374,5 +2374,5 @@ function frame(now) {
   if (!denHost.isConnected) return close();
   // 한 장면을 그리다 문제가 생겨도 방이 멈춰 버리지 않게 한다
   try { game ? gameTick(dt) : tick(dt); due += dt; if (due > 1 / 30) { due = 0; if (seen) game ? gameDraw() : drawAll(); } }
-  catch (e) { if (!failed) console.error('[답변 대기 펫]', e); failed = true; }
+  catch (e) { if (!failed) console.error('[포슬]', e); failed = true; }
 }

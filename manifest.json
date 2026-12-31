@@ -1,11 +1,11 @@
 {
-    "display_name": "답변 대기 펫",
+    "display_name": "포슬 (Posle)",
     "loading_order": 130,
     "dependencies": [],
     "js": "index.js",
     "css": "style.css",
     "author": "zxvniqi",
-    "version": "0.8.5",
+    "version": "0.8.6",
     "homePage": "https://github.com/zxvniqi/ST-WaitingPet",
     "auto_update": true,
     "minimum_client_version": "1.13.0"

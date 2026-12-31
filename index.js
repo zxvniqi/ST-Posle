@@ -1,4 +1,4 @@
-/* 답변 대기 펫: 답변을 기다리는 동안 답변 자리에 펫의 방을 보여 준다.
+/* 포슬: 답변을 기다리는 동안 답변 자리에 펫의 방을 보여 준다.
    이 파일은 실리태번과 이어지는 일을 맡는다. 방의 그림과 움직임은 room.js에 있다. */
 import { installPlaylists } from './library.js';
 import { bubbleFrom } from './bubble.js';
@@ -76,7 +76,7 @@ function fill() {
   const pet = petHere(), all = bag(); if (!pet || pet.food && Object.keys(pet.food).length) return;
   const base = purse(), old = moved ? null : all.food; Object.assign(pet, { coins: (old ? all.coins ?? 0 : base.coins) + (pet.due ?? 0), food: { ...base.food, ...old } }); delete pet.due; if (old) moved = true;
   // 채팅에 먼저 저장하고 나서 지운다. 거꾸로 하면 중간에 끊겼을 때 사라진다
-  Promise.resolve(ctx().saveMetadata()).then(() => { if (old) { delete all.coins; delete all.food; ctx().saveSettingsDebounced(); } }).catch(e => console.error('[답변 대기 펫]', e));
+  Promise.resolve(ctx().saveMetadata()).then(() => { if (old) { delete all.coins; delete all.food; ctx().saveSettingsDebounced(); } }).catch(e => console.error('[포슬]', e));
 }
 /** 다시 받기, 넘기기, 지우고 다시 받기로는 늘지 않는다. */
 function count() {
@@ -142,7 +142,7 @@ Hook.visit = async (m) => {
     const has = i => sentencesOf(ctx().chat[i]?.mes).includes(m.text), id = has(m.id) ? m.id : ctx().chat.findIndex((_, i) => has(i));
     if (id < 0) return void toastr.info('그 문장이 있던 답변을 찾을 수 없어요');
     await ctx().executeSlashCommandsWithOptions(`/chat-jump ${id}`);
-  } catch (e) { console.error('[답변 대기 펫]', e); }
+  } catch (e) { console.error('[포슬]', e); }
 };
 
 /* ---------- 기념일 기록 ---------- */
@@ -211,7 +211,7 @@ function buildRow() {
   try {
     const made = bubbleFrom(from, { name: target?.getAttribute('ch_name') ?? name, avatar: who && getThumbnailUrl('avatar', who.avatar), no: target ? chat.length - 1 : chat.length, time: timestampToMoment(Date.now()).format('LL LT') });
     if (made) { row.append(made.root); made.fit(); made.text.append(denHost); }
-  } catch (e) { console.error('[답변 대기 펫]', e); }
+  } catch (e) { console.error('[포슬]', e); }
 }
 function place() {
   const box = chatBox();
@@ -309,7 +309,7 @@ function learn(song, file) {
       if (!file) { const r = await fetch(song.path); if (!r.ok) return; file = await r.blob(); }
       const { beatOf } = await import('./beat.js'), found = await beatOf(file).catch(() => null), now = bag().songs.find(s => s.id === song.id); if (!now) return;
       Object.assign(now, found ?? { bpm: 0, at: 0 }); Hook.flush();
-    } catch (e) { console.warn('[답변 대기 펫] 박자 찾기', e); }
+    } catch (e) { console.warn('[포슬] 박자 찾기', e); }
   });
 }
 Hook.learn = id => { const song = bag().songs.find(s => s.id === id); if (song) learn(song); };
@@ -319,7 +319,7 @@ Hook.addSongs = async files => {
     if (!['mp3', 'm4a', 'ogg', 'oga', 'opus', 'wav', 'flac', 'aac', 'webm', 'mp4'].includes(kind) || file.size > 40 * 2 ** 20) { toastr.warning(file.size > 40 * 2 ** 20 ? '40MB보다 큰 파일은 넣을 수 없습니다.' : '음악 파일만 넣을 수 있습니다.', file.name); continue; }
     const id = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     try { const r = await post('/api/files/upload', { name: `waitingpet_${id}.${kind}`, data: await base64(file) }); if (!r.ok) throw new Error(r.status); const { path } = await r.json(), song = { id, name: name.trim().slice(0, 60) || '내 음악', path }; bag().songs.push(song); Hook.flush(); learn(song, file); }
-    catch (e) { console.error('[답변 대기 펫] 음악 올리기', e); toastr.error('파일을 올리지 못했습니다.', file.name); }
+    catch (e) { console.error('[포슬] 음악 올리기', e); toastr.error('파일을 올리지 못했습니다.', file.name); }
   }
 };
 /** 재생바 배경. 크기를 줄여 올리고 앞에 쓰던 이미지는 지운다. null이면 없앤다. */
@@ -330,7 +330,7 @@ Hook.setCover = async file => {
       const img = await createImageBitmap(file), k = Math.min(1, 900 / Math.max(img.width, img.height)), s = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(img.width * k)), height: Math.max(1, Math.round(img.height * k)) }), q = s.getContext('2d');
       q.fillStyle = '#fff'; q.fillRect(0, 0, s.width, s.height); q.drawImage(img, 0, 0, s.width, s.height); img.close();
       const r = await post('/api/files/upload', { name: `waitingpet_bg_${Date.now().toString(36)}.jpg`, data: s.toDataURL('image/jpeg', .88).split(',')[1] }); if (!r.ok) throw new Error(r.status); ({ path } = await r.json());
-    } catch (e) { console.error('[답변 대기 펫] 배경 이미지', e); toastr.error('이미지를 넣지 못했습니다.', file.name); return; }
+    } catch (e) { console.error('[포슬] 배경 이미지', e); toastr.error('이미지를 넣지 못했습니다.', file.name); return; }
   }
   const old = bag().cover; bag().cover = path; Hook.flush();
   if (old) try { await post('/api/files/delete', { path: old }); } catch { /* 이미 없는 파일 */ }
