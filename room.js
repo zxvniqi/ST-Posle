@@ -192,8 +192,22 @@ function env() {
   return (ENV = { w, cover, night, season, sun, m, top: veil(mixc(p[0], q[0], k), { storm: '#5f6b84', rain: '#8296b0' }[w?.kind] ?? '#a3b1c4', '#242a49'), low: veil(mixc(p[1], q[1], k), { storm: '#98a4b6', rain: '#b7c5d4' }[w?.kind] ?? '#d3dae2', '#3b4165'), dark, warm, moon, land: Object.fromEntries(Object.entries(land).filter(([n]) => n !== 'sky').map(([n, col]) => [n, tone(col)])), tone });
 }
 const disc = (x, y, r, col) => { for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r + .8 - j * j)); px(x - w, y + j, w * 2 + 1, 1, col); } };
-/** 떨어지는 것 i번의 자리 [x, y]. 한쪽에 뭉치거나 줄지어 내리지 않게 화면에 고루 흩어 놓고, 한 번 다 내리면 다른 자리에서 다시 내린다. */
-function falling(i, t, speed, w, h) { const v = i * .5698402910 + t * speed / h, n = Math.floor(v); return [(i * .7548776662 + n * .6180339887) % 1 * w, (v - n) * h]; }
+/** 비나 눈을 흩뿌린 긴 두루마리. 가까운 것끼리 늘 거리를 두어서 뭉치거나 줄을 서지 않는다. 창 여섯 개 길이라 되풀이가 눈에 띄지 않는다. */
+const SCROLLS = new Map();
+function scroll(n, w, h) {
+  const key = `${n},${w},${h}`, long = h * 6; if (SCROLLS.has(key)) return SCROLLS.get(key);
+  const list = [], gap = (a, b, size) => { const d = Math.abs(a - b); return Math.min(d, size - d); };
+  while (list.length < n * 6) {
+    let best, far = -1;
+    for (let k = 0; k < 24; k++) { const x = Math.random() * w, y = Math.random() * long; let near = Infinity; for (const p of list) near = Math.min(near, gap(x, p[0], w) ** 2 + gap(y, p[1], long) ** 2); if (near > far) { far = near; best = [x, y]; } }
+    list.push(best);
+  }
+  SCROLLS.set(key, list); return list;
+}
+/** 지금 창에 보이는 것들의 [x, y, 번호]. 모두 같은 빠르기로 내려와야 사이가 벌어지거나 겹치지 않는다. slide는 옆으로 밀린 거리 */
+function falling(n, t, speed, w, h, slide = 0) {
+  const out = []; scroll(n, w, h).forEach(([a, b], i) => { const y = (b + t * speed) % (h * 6); if (y < h) out.push([((a + slide) % w + w) % w, y, i]); }); return out;
+}
 /** 창밖. 왼쪽 위가 (X, Y). */
 function drawOutside(X, Y, w, h, t) {
   const e = env(), l = e.land, s = e.season;
@@ -228,15 +242,15 @@ function drawOutside(X, Y, w, h, t) {
   const sky = e.w?.kind, wet = sky === 'rain' || sky === 'storm', gust = Math.min(1.6, (e.w?.wind ?? 0) / 22);
   // 실제 날씨를 켜면 눈은 정말 눈이 올 때만 내린다
   const fall = e.w && (wet || sky === 'snow' || s === 'winter') ? null : { spring: [7, 5, 2.2], autumn: [6, 6, 3], winter: [15, 5, 1.2] }[s];
-  if (sky === 'snow') for (let i = 0; i < 8 + e.w.much * 7; i++) { const [a, y] = falling(i, t, 4 + e.w.much + i % 2, w, h + 4), x = ((a + Math.sin(t * .9 + i) * 1.2 + t * (.4 + gust * 5)) % w + w) % w, n = i % 5 ? 1 : 2; px(X + x, Y + y - 2, n, n, '#ffffff'); }
+  if (sky === 'snow') for (const [x, y, i] of falling(8 + e.w.much * 7, t, 4.5 + e.w.much, w, h + 4, t * (.3 + gust))) px(X + x + Math.sin(t * .9 + i) * .8, Y + y - 2, 1, 1, '#ffffff');
   if (wet) {
-    const col = mixc('#f2faff', '#8e9cc4', e.night * .6), n = 6 + e.w.much * 7;
-    for (let i = 0; i < n; i++) { const [a, y] = falling(i, t, 50 + i % 2 * 8, w, h + 8), q = y - 4, x = ((a + q * .22 * gust) % w + w) % w; px(X + x, Y + q, 1, 3, col); }
+    const col = mixc('#f2faff', '#8e9cc4', e.night * .6);
+    for (const [x, y] of falling(6 + e.w.much * 7, t, 54, w, h + 8)) px(X + x, Y + y - 4, 1, 3, col);
     for (let i = 0; i < e.w.much * 2; i++) { const q = (t * 2.3 + i * .37) % 1; q < .3 && px(X + (i * 13.1 + Math.floor(t * 2.3 + i * .37) * 7) % w, Y + 26 + i % 4, 2, 1, col); }
   }
   if (sky === 'fog') for (let i = 0; i < 5; i++) { c.globalAlpha = .3; const x = Math.sin(t * .12 + i * 1.9) * 9; px(X + x - 10, Y + 7 + i * 5, w + 20 - i % 2 * 12, 4, mixc('#f4f6f8', '#7a80a0', e.night)); c.globalAlpha = 1; }
   if (sky === 'storm') { const q = t - bolt; if (q >= 0 && (q < .1 || (q > .18 && q < .3))) { c.globalAlpha = .55; px(X, Y, w, h, '#fffbe2'); c.globalAlpha = 1; [[21, 3, 2, 5], [19, 8, 3, 2], [18, 10, 2, 4], [20, 13, 3, 2], [19, 15, 2, 4], [18, 19, 1, 3]].forEach(([a, b, u, v]) => px(X + a, Y + b, u, v, '#fff27a')); } }
-  if (fall) for (let i = 0; i < fall[0]; i++) { const [a, y] = falling(i, t, fall[1] + i % 2, w, h + 4), x = ((a + Math.sin(t * .9 + i) * fall[2] + t * (s === 'winter' ? .4 : 1.6)) % w + w) % w; const col = s === 'winter' ? '#ffffff' : s === 'spring' ? T(i % 2 ? '#ffc0d4' : '#ffe3ec') : T(i % 2 ? '#ea7f45' : '#ffc65c'); px(X + x, Y + y - 2, s === 'winter' ? 1 : 2, 1, col); }
+  if (fall) for (const [a, y, i] of falling(fall[0], t, fall[1] + .5, w, h + 4, t * (s === 'winter' ? .4 : 1.6))) { const x = a + Math.sin(t * .9 + i) * fall[2], col = s === 'winter' ? '#ffffff' : s === 'spring' ? T(i % 2 ? '#ffc0d4' : '#ffe3ec') : T(i % 2 ? '#ea7f45' : '#ffc65c'); px(X + x, Y + y - 2, s === 'winter' ? 1 : 2, 1, col); }
   if (s === 'summer' && e.dark > .6) for (let i = 0; i < 5; i++) { const on = Math.sin(t * 1.7 + i * 2.1); on > 0 && px(X + 6 + (i * 6.3 + Math.sin(t * .6 + i) * 3) % 26, Y + 18 + Math.sin(t * .8 + i * 1.7) * 4, 1, 1, '#eaff8a'); }
   if (s === 'winter') px(X, Y + h - 1, w, 1, T('#ffffff'));
   c.restore();
@@ -2063,7 +2077,7 @@ function landscape(L, run) {
   for (let i = 0; i < 7; i++) { const x = ((i * 53 - run * .42) % 371 + 371) % 371 - 20, y = 60, n = 11 + (i * 5) % 6; px(x, y - 4, 2, 5, '#a98468'); for (let j = 0; j < n; j++) { const v = 1 + Math.round(j * .42); px(x + 1 - v, y - 3 - n + j, v * 2, 1, L.snow && j % 4 < 2 ? '#ffffff' : L.night ? '#46527f' : L.name === '노을 언덕' ? '#d98d62' : '#8cc48a'); } }
   px(0, 61, W, 23, L.near[0]); px(0, FEET + 2, W, 9, L.near[1]);
   for (let i = 0; i < 18; i++) { const x = ((i * 23 - run) % 414 + 414) % 414 - 6; px(x, 64 + (i * 7) % 18, i % 3 ? 3 : 5, 1, L.near[2]); }
-  if (L.snow) for (let i = 0; i < 22; i++) px(((i * 41 - run * .6 + Math.sin(time + i) * 5) % (W + 10) + W + 10) % (W + 10), (i * 17 + time * 16) % 70, 1, 1, '#ffffff');
+  if (L.snow) for (const [x, y, i] of falling(22, time, 16, W + 10, 70, -run * .6)) px(x + Math.sin(time + i) * 2, y, 1, 1, '#ffffff');
 }
 
 const GAMES = {
