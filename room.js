@@ -4,6 +4,7 @@
 import { CITIES, SKY, weather, refresh } from './weather.js';
 import { SONGS, atEnd, Listen, sound, skip, jump, seek, onward, progress, tempo, beatNow, playing, thunder } from './sound.js';
 import { PICKS } from './field.js';
+import { NOTES } from './notes.js';
 const css = await (await fetch(new URL('./room.css', import.meta.url))).text();
 const DEN = `<div class="den gone" id="den"><div>
   <canvas class="room" id="room" aria-label="펫의 방"></canvas>
@@ -20,7 +21,7 @@ const DEN = `<div class="den gone" id="den"><div>
     <div class="tray" id="tray"></div>
   </div>
   <div class="paper" id="record" hidden></div>
-  <div class="paper" id="paper" hidden><p></p><small></small><div><button data-do="keep">간직하기</button><button data-do="fold">그냥 접기</button></div></div>
+  <div class="paper" id="paper" hidden><em></em><p></p><small></small><div><button data-do="keep">간직하기</button><button data-do="fold">그냥 접기</button></div></div>
 </div></div>`;
 /** 플레이리스트 아이콘 */
 const LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h15M4 11.5h8M4 17h6"/><path d="M17.5 17.5v-7l3.5 1.2"/><circle cx="15.6" cy="17.6" r="1.9"/></svg>';
@@ -63,7 +64,7 @@ function stay(node) { const now = leaving.get(node); if (!now) return; clearTime
 
 /* ---------- 상태 ---------- */
 /** index.js가 채워 넣는다. */
-export const Hook = { flush() {}, letter: () => null, record: () => ({}), visit() {}, release() {}, part() {}, gone() {}, chatOpen: () => false, colors: () => ({}), ask: () => true, option: () => true, addSongs: async () => {}, dropSong: async () => {}, setCover: async () => {} };
+export const Hook = { flush() {}, letter: () => null, record: () => ({}), together: () => null, myName: () => '', chatNow: () => '', visit() {}, release() {}, part() {}, gone() {}, chatOpen: () => false, colors: () => ({}), ask: () => true, option: () => true, addSongs: async () => {}, dropSong: async () => {}, setCover: async () => {} };
 /** 아직 펫이 없는 채팅에서 쓰는 빈 자리 */
 const NOBODY = () => ({ id: '고양이/cheese', stage: 0, grown: 0, secret: true, crack: 0, name: '', wear: ['', '', '', '', ''], crave: '', coins: 0, food: {}, flu: 0, water: 0 });
 /** 새 채팅에서 가지고 시작하는 코인과 간식 */
@@ -1106,7 +1107,7 @@ function openPresent() {
 }
 /** 먹고 싶은 간식이 떠오른 말풍선 */
 function drawCrave() {
-  const f = craving() || WISHES[wish]; if (!f || ['sleep', 'held', 'do', 'hunt'].includes(pet.state) || !live() || item || ball || mail || hatch || naming || (gift && !gift.open) || party?.no || pet.state === 'leave' || !small) return;
+  const f = craving() || WISHES[wish]; if (!f || ['sleep', 'held', 'do', 'hunt'].includes(pet.state) || !live() || item || ball || mail || hatch || naming || (gift && !gift.open) || party?.fresh || pet.state === 'leave' || !small) return;
   const s = thing(f), x = Math.round(Math.max(12, Math.min(W - 12, pet.x + 13))), y = Math.round(petTop() - pet.y - 13 + Math.sin(time * 2.2) * .8), L = '#dcc3c9';
   for (let j = -9; j <= 9; j++) { const v = Math.abs(j) > 8 ? 6 : Math.abs(j) > 7 ? 8 : Math.abs(j) > 5 ? 9 : 10; px(x - v, y + j, v * 2 + 1, 1, L); if (Math.abs(j) < 9) px(x - v + 1, y + j, v * 2 - 1, 1, '#fffdfb'); }
   // 펫 쪽으로 갈수록 가늘어지는 꼬리
@@ -1550,8 +1551,8 @@ function tick(dt) {
   }
   else if (st === 'chase' && ball) { if (toward(ball.x, 58, dt) && ball.y > FEET - 26) { ball.held = true; go('carry'); } }
   else if (st === 'carry') { if (toward(W / 2, 42, dt)) { ball = null; go('happy', { mood: 'happy', next: 1.2 }); puff(); fetchFind(); grant('ball'); } }
-  else if (st === 'leave') { if (toward(-14, 46, dt) && pet.t > .4) { mail = P.mail = Hook.letter(); if (mail) { P.owed = false; go('bring'); } else go('walk', { to: W / 2 }); } }
-  else if (st === 'bring') { if (toward(W / 2, 40, dt)) { go('offer'); say('편지를 물어 왔어요'); } }
+  else if (st === 'leave') { if (toward(-14, 46, dt) && pet.t > .4) { mail = P.note ?? (P.mail = Hook.letter()); if (mail) { if (!P.note) P.owed = false; go('bring'); } else go('walk', { to: W / 2 }); } }
+  else if (st === 'bring') { if (toward(W / 2, 40, dt)) { go('offer'); say(mail?.pet ? '편지를 써 왔어요' : '편지를 물어 왔어요'); } }
   else if (st === 'offer') { pet.y = pet.t % 1.8 < .5 ? Math.round(Math.abs(Math.sin(pet.t % 1.8 * Math.PI * 4)) * 3) : 0; pet.mood = pet.t % 1.8 < .5 ? 'happy' : ''; if (Math.random() < dt * 2.5 && !reading) bits.push({ k: 'star', x: pet.x + (Math.random() - .5) * 26, y: FEET - 10 - Math.random() * 10, vx: 0, vy: -10, g: 0, t: 0, life: .7, col: '#ffd84d' }); }
   else if (st === 'walk') { toward(pet.to, stroll(), dt) && go('idle', { next: 1 + Math.random() * 3 }); }
   else if (st === 'goto') { toward(pet.to, stroll() * 1.35, dt) && pet.then(); }
@@ -1598,16 +1599,24 @@ function drawBall() {
   c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(Math.round((ball.held ? 0 : ball.spin) * 2 / Math.PI) * Math.PI / 2); c.drawImage(thing('ball'), -5, -5, 10, 10); c.restore();
 }
 /* ---------- 기념일 ----------
-   백 번째 답변처럼 특별한 날. 펫이 고깔을 쓰고 케이크를 차린다. 케이크를 누르면 그동안의 기록이 나온다. */
+   생일과, 함께한 지 100일이나 1주년 같은 날. 펫이 고깔을 쓰고 케이크를 차린 뒤 직접 쓴 편지를 준다.
+   함께한 날 케이크를 누르면 그동안의 기록이 나온다. */
 let party = null;
 /** 오늘이 설정해 둔 생일인지. 2월 29일은 평년이면 28일에 챙긴다. */
 function isBirthday(d = new Date()) {
   const [m, n] = String(B.birthday || '').split('-').map(Number); if (!m || !n) return false;
   return d.getMonth() + 1 === m && d.getDate() === Math.min(n, new Date(d.getFullYear(), m, 0).getDate());
 }
+/** 펫이 직접 쓴 편지를 한 통 준비한다. 같은 날 편지는 한 번만 쓴다. */
+function writeNote() {
+  const birth = !party.name, key = birth ? `생일${new Date().getFullYear()}` : `기념${party.no}`; if (!S.stage || P.wrote === key || !NOTES[S.id]) return false;
+  P.wrote = key; P.note = { pet: S.id, chat: Hook.chatNow(), who: nameOf(S.id), to: Hook.myName(), text: NOTES[S.id][birth ? 0 : 1], when: birth ? `${new Date().getFullYear()}년 생일` : `함께한 지 ${party.name}` }; return true;
+}
+/** 준비한 편지를 가지러 잠깐 나갔다 온다. 다른 일을 하는 중이면 끝나기를 기다린다. */
+function fetchNote(left = 12) { if (!P.note || mail || !live()) return; if (busy() || reading || lift) return void (left && later(() => fetchNote(left - 1), 1500)); go('leave'); }
 function blowCandles() {
   if (party.blown) return void (hatch || mail || naming || pat());
-  party.blown = true; party.t = Math.min(party.t, 2); burst(12, party.x, FEET - 24, GOLD, 52); say('소원이 이루어질 거예요', '', 3000);
+  party.blown = true; party.t = Math.min(party.t, 2); burst(12, party.x, FEET - 24, GOLD, 52); say('소원이 이루어질 거예요', '', 3000); if (writeNote()) later(fetchNote, 2600);
   if (S.stage && !busy()) { go('happy', { mood: 'happy', next: 1.6 }); puff(4); }
 }
 function drawCake() {
@@ -1622,15 +1631,16 @@ function drawCake() {
   for (const [a, col] of [[-4, '#8cc4ee'], [0, '#f7a8b8'], [4, '#a5d8b8']]) { px(x + a, t - 24, 1, 5, col); px(x + a, t - 23, 1, 1, '#fff'); party.blown || px(x + a, t - 26 - (Math.sin(time * 7 + a) > 0 ? 1 : 0), 1, 2, '#ffb04e'); }
 }
 function openRecord() {
-  const RECORD = { ...Hook.record(), no: party.no };
+  const RECORD = Hook.record();
   reading = true; const p = $('#record'), row = (a, b) => el('li', {}, el('span', { textContent: a }), el('b', { textContent: b }));
   p.className = 'paper'; p.hidden = false; const pet = portrait(S.id, S.stage, 36, 34, S.stage === 1 ? '' : ['party', ...P.wear.slice(1)].join('.'));
-  p.replaceChildren(el('h3', {}, pet, `${RECORD.no}번째 답변`), el('ul', {}, row('함께한 지', `${RECORD.days}일`), ...(RECORD.best ? [row('가장 많이 나눈 날', RECORD.best)] : []), row('주고받은 글', `${RECORD.letters.toLocaleString()}자`), row('간직한 편지', `${RECORD.kept}통`)), el('div', {}, el('button', { textContent: '닫기', onclick: closeRecord })));
+  p.replaceChildren(el('h3', {}, pet, `함께한 지 ${party.name}`), el('ul', {}, row('받은 답변', `${RECORD.replies.toLocaleString()}번`), ...(RECORD.best ? [row('가장 많이 나눈 날', RECORD.best)] : []), row('주고받은 글', `${RECORD.letters.toLocaleString()}자`), row('간직한 편지', `${RECORD.kept}통`)), el('div', {}, el('button', { textContent: '닫기', onclick: closeRecord })));
 }
 function closeRecord() {
   reading = false; $('#record').classList.add('away'); setTimeout(() => { if (!reading) $('#record').hidden = true; }, 320);
   if (!live()) return void setTimeout(fold, 330);
-  if (P.partied !== party.no) { P.partied = party.no; BAG.coins += 100; burst(9, party.x, FEET - 22, ['coin'], 52, 'pic'); say('축하 코인 100개'); }
+  if (writeNote()) later(fetchNote, 2600);
+  if (!(P.feted >= party.no)) { P.feted = party.no; BAG.coins += 100; burst(9, party.x, FEET - 22, ['coin'], 52, 'pic'); say('축하 코인 100개'); }
   go('happy', { mood: 'happy', next: 1.4 }); puff(3); sync();
 }
 
@@ -1707,13 +1717,14 @@ function drawAll() {
 function openMail() {
   const m = mail; reading = true;
   const p = $('#paper'); p.hidden = false; p.className = 'paper';
-  p.querySelector('p').textContent = m.text; p.querySelector('small').textContent = `${m.no}번째 답변에서`;
+  p.classList.toggle('note', !!m.pet); p.querySelector('em').textContent = m.pet && m.to ? `${m.to}에게` : '';
+  p.querySelector('p').textContent = m.text; p.querySelector('small').textContent = m.pet ? `${m.who}${/[가-힣]$/.test(m.who) ? subject(m.who) : ''}` : `${m.no}번째 답변에서`;
   p.querySelector('canvas')?.remove(); p.prepend(picture('seal'));
 }
 function closeMail(keep) {
   if (!reading) return;
-  const m = mail; reading = false; mail = P.mail = null;
-  if (keep && !B.box.some(b => b.text === m.text)) B.box.unshift(m);
+  const m = mail; reading = false; mail = null; if (m.pet) P.note = null; else P.mail = null;
+  if (keep && !B.box.some(b => b.text === m.text && b.when === m.when)) B.box.unshift(m);
   $('#paper').classList.add('away'); setTimeout(() => { if (!reading) $('#paper').hidden = true; }, 320);
   if (!live()) return void setTimeout(fold, 330);
   go('happy', { mood: 'happy', next: 1.4 }); puff(3); keep && say('편지함에 넣었어요');
@@ -1858,7 +1869,7 @@ const VIEWS = {
   },
   box() {
     if (!B.box.length) return [el('div', { className: 'empty', textContent: '아직 간직한 편지가 없어요' })];
-    return [el('div', { className: 'box' }, ...B.box.map(m => el('button', { title: '그 장면 보기', onclick: () => { show(''); Hook.visit(m); } }, picture('letter'), el('div', {}, m.text, el('small', { textContent: `${m.who ? `${m.who}, ` : ''}${m.no}번째 답변` })))))];
+    return [el('div', { className: 'box' }, ...B.box.map(m => m.pet ? el('div', { className: 'note' }, portrait(m.pet, 2, 30, 30), el('div', {}, m.text, el('small', { textContent: `${m.who}, ${m.when}` }))) : el('button', { title: '그 장면 보기', onclick: () => { show(''); Hook.visit(m); } }, picture('letter'), el('div', {}, m.text, el('small', { textContent: `${m.who ? `${m.who}, ` : ''}${m.no}번째 답변` })))))];
   },
 };
 export function show(tab = S.win) {
@@ -1952,16 +1963,21 @@ export function begin(no) {
   if (S.stage && P.left <= 0 && !P.crave && me().stamps.length < 6) askSnack();
   if (P.box) gift = { x: W / 2 + 27, t: 0 };
   else if (S.stage && me().stamps.length === 6 && !BAG.own.has(`prop/${giftKey(S.id)}`)) gift = { x: W / 2 + 27, t: 0, of: S.id };
-  if (S.stage && !gift && no % 100 === 0 && P.partied !== no) party = { x: W / 2 + 28, t: 0, no };
-  if (party) { pet.x = W / 2 - 8; go('happy', { mood: 'happy', next: 1.6 }); puff(3); later(() => say('특별한 날이에요', `${no}번째 답변`, 4200, true), 400); }
   // 생일에는 하루 내내 케이크가 놓이고, 채팅마다 처음 한 번 크게 축하한다
   let wish = false;
-  if (!party && !hatch && isBirthday()) {
+  if (!hatch && isBirthday()) {
     const now = new Date(), off = gift ? -32 : 28; wish = P.wished !== now.getFullYear(); party = { x: W / 2 + off, off, t: wish ? 0 : 9 };
     if (wish) { P.wished = now.getFullYear(); if (S.stage) { pet.x = W / 2 - 8; go('happy', { mood: 'happy', next: 2, hop: 7 }); puff(5); } later(() => say('생일 축하해요', `${now.getMonth() + 1}월 ${now.getDate()}일`, 4600, true), 400); }
-  } else if (well) later(() => say('감기가 다 나았어요'), 600);
-  const hold = wish || !!party?.no; well = false; lampSet = null; wish = ''; guest = null; lift = null;
-  mail = P.mail ?? null;
+  } else if (S.stage && !hatch) {
+    // 함께한 지 100일마다, 그리고 해마다. 며칠 늦게 들어와도 챙기고, 케이크를 열어 볼 때까지 남아 있다
+    const day = Hook.together(); if (day && !(P.feted >= day.no)) {
+      const off = gift ? -32 : 28, fresh = P.told !== day.no; party = { x: W / 2 + off, off, t: fresh ? 0 : 9, fresh, ...day }; P.told = day.no;
+      if (fresh) { pet.x = W / 2 - 8; go('happy', { mood: 'happy', next: 1.6 }); puff(3); later(() => say('특별한 날이에요', `함께한 지 ${day.name}`, 4200, true), 400); }
+    }
+  }
+  if (!party && well) later(() => say('감기가 다 나았어요'), 600);
+  const hold = wish || !!party?.fresh; if (party && !hold) writeNote(); well = false; lampSet = null; wish = ''; guest = null; lift = null;
+  mail = P.note ?? P.mail ?? null;
   if (!mail && !hold && S.stage && P.named && !P.flu && (P.owed || P.early)) { mail = P.mail = Hook.letter(P.early); if (mail) P.owed = P.early = false; }
   if (hold || P.flu) mail = null;
   if (mail) { pet.x = -12; go('bring'); }

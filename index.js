@@ -146,6 +146,17 @@ Hook.visit = async (m) => {
 };
 
 /* ---------- 기념일 기록 ---------- */
+Hook.myName = () => ctx().name1 ?? '';
+Hook.chatNow = () => chatId();
+/** 함께한 지 100일마다, 그리고 해마다 돌아오는 날. 지난 지 일주일이 안 됐으면 알려 준다. no는 며칠째였는지. */
+Hook.together = () => {
+  const { chat, timestampToMoment } = ctx(); let first = null;
+  for (const m of chat.slice(0, 20)) { const t = m.send_date ? timestampToMoment(m.send_date) : null; if (t?.isValid?.()) { first = t.clone().startOf('day'); break; } }
+  if (!first) return null;
+  const today = timestampToMoment(Date.now()).clone().startOf('day'), days = today.diff(first, 'days') + 1, years = today.diff(first, 'years'), last = Math.floor(days / 100) * 100;
+  return [years > 0 && { no: first.clone().add(years, 'years').diff(first, 'days') + 1, name: `${years}주년` }, last > 0 && { no: last, name: `${last}일` }]
+    .filter(d => d && days - d.no < 7).sort((a, b) => b.no - a.no)[0] ?? null;
+};
 Hook.record = () => {
   const { chat, timestampToMoment } = ctx(), days = new Map(); let letters = 0, first = null;
   for (const m of chat) {
@@ -157,7 +168,7 @@ Hook.record = () => {
   }
   const best = [...days].sort((a, b) => b[1] - a[1])[0]?.[0], midnight = t => t.clone().startOf('day');
   return {
-    days: first ? midnight(timestampToMoment(Date.now())).diff(midnight(first), 'days') + 1 : 1, letters,
+    replies: replies(), days: first ? midnight(timestampToMoment(Date.now())).diff(midnight(first), 'days') + 1 : 1, letters,
     best: best && days.size > 1 ? `${Number(best.slice(5, 7))}월 ${Number(best.slice(8))}일` : '',
     kept: bag().box.filter(b => b.chat === chatId()).length,
   };
