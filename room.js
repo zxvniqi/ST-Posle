@@ -1055,7 +1055,7 @@ function portrait(id, stage, w, h, wear = '') {
   const s = document.createElement('canvas'); s.width = w; s.height = h; s.style.width = `${w * 2}px`;
   s.getContext('2d').drawImage(stage ? petFrame(id, { pose: 'sit', f: 0, mood: 'open', baby: stage === 1, wear }) : eggFrame(groupOf(id)), Math.floor(w / 2) - OX, h - 1 - OY); return s;
 }
-/* 이름은 알에서 처음 나왔을 때 한 번 짓는다. 비워 두면 종 이름을 쓴다. */
+/* 이름은 알에서 처음 나왔을 때 짓고, 도감에서 언제든 바꾼다. 비워 두면 종 이름을 쓴다. */
 const nameOf = id => (id === P.id && P.name) || PET[id].name;
 function askName() { naming = true; $('#say').classList.remove('on'); $('#call').value = P.name; $('#naming').hidden = false; enter($('#naming'), { opacity: 0, transform: 'translate(-50%, 7px)' }); }
 function saveName() {
@@ -1739,6 +1739,16 @@ const placed = (slot, id) => { if (slot === 'music') { Hook.option('bgm', !!id);
 let dropping = '', adding = false, fetching = false;
 /** 플레이리스트 이름을 쓰는 중: 'new'는 새로 만들기, 'name'은 이름 바꾸기 */
 let titling = '';
+/** 도감에서 펫 이름을 고치는 중 */
+let renaming = false;
+const PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M14.5 6l3.5 3.5"/></svg>';
+function rename(id) {
+  if (!renaming) { const b = el('button', { className: 'named', title: '이름 바꾸기', onclick: () => { renaming = true; show(); } }, el('b', { textContent: nameOf(id) })); b.insertAdjacentHTML('beforeend', PENCIL); return b; }
+  const box = el('input', { maxLength: 10, autocomplete: 'off', placeholder: PET[id].name, value: P.name, ariaLabel: '펫 이름' }), close = () => { renaming = false; show(); };
+  const save = () => { P.name = box.value.trim(); P.named = true; if (naming) { $('#call').value = P.name; saveName(); } sync(); Hook.flush(); close(); };
+  box.onkeydown = e => { if (e.isComposing) return; if (e.key === 'Enter') save(); else if (e.key === 'Escape') { e.stopPropagation(); close(); } }; setTimeout(() => { box.focus(); box.select(); }, 0);
+  return el('div', { className: 'titling' }, box, el('button', { textContent: '완료', onclick: save }), el('button', { className: 'say2', textContent: '취소', onclick: close }));
+}
 /** 플레이리스트에 넣을 곡을 고르는 중인지 */
 let picking = false;
 /** 재생바 배경 고르기 */
@@ -1815,12 +1825,12 @@ const VIEWS = {
     const e = here(look) ? me() : DEX(look), ok = met(look), known = g => Object.keys(PET).some(k => PET[k].g === g && met(k)), g = groupOf(look);
     const like = (label, food, know) => el('i', {}, label, know ? picture(food) : el('em', { textContent: '?' }));
     const about = el('div', { className: 'about' + (ok ? '' : ' unmet') }, portrait(look, ok ? 2 : known(g) ? 1 : 0, 36, 32, ok ? wearOf(look) : ''),
-      ok ? el('div', {}, el('b', { textContent: nameOf(look) }), ' ', el('span', { textContent: [(isRare(look) ? '희귀한 ' : '') + (nameOf(look) !== PET[look].name ? PET[look].name : ''), here(look) ? '이 채팅에 있어요' : ''].filter(s => s.trim()).join(', ') }), el('div', { className: 'likes' }, like('좋아함', e.love, e.knowLove), like('싫어함', e.hate, e.knowHate)), stampRow(look))
+      ok ? el('div', {}, here(look) ? rename(look) : el('b', { textContent: nameOf(look) }), ' ', here(look) && renaming ? '' : el('span', { textContent: [(isRare(look) ? '희귀한 ' : '') + (nameOf(look) !== PET[look].name ? PET[look].name : ''), here(look) ? '이 채팅에 있어요' : ''].filter(s => s.trim()).join(', ') }), el('div', { className: 'likes' }, like('좋아함', e.love, e.knowLove), like('싫어함', e.hate, e.knowHate)), stampRow(look))
         : el('span', { textContent: '아직 못 만났어요' }));
     const all = el('div', { className: 'six dex' });
     for (const id in PET) {
       const m = met(id), s = known(PET[id].g);
-      const b = el('button', { className: m ? '' : s ? 'unmet' : 'unmet q', onclick: () => { look = id; show(); } }, portrait(id, s ? 2 : 0, 32, 31));
+      const b = el('button', { className: m ? '' : s ? 'unmet' : 'unmet q', onclick: () => { look = id; renaming = false; show(); } }, portrait(id, s ? 2 : 0, 32, 31));
       b.setAttribute('aria-label', m ? nameOf(id) : '아직 못 만난 펫'); b.setAttribute('aria-pressed', String(look === id)); all.append(b);
     }
     return [about, all];
@@ -1856,6 +1866,7 @@ export function show(tab = S.win) {
   // 플레이리스트에서는 방이 없어도 고른 곡을 들어 볼 수 있다
   if (!['set', 'songs'].includes(tab) && S.test) { S.test = false; setTimeout(hear, 0); }
   if (tab !== 'songs') { titling = dropping = ''; picking = false; }
+  if (tab !== 'dex') renaming = false;
   const box = $('#win'), veil = $('#veil'), body = $('#body'), was = S.win, tall = was ? box.offsetHeight : 0; S.win = tab;
   if (tab) {
     theme(); stay(box); stay(veil); box.hidden = veil.hidden = false; if (!was) enter(veil, { opacity: 0 });

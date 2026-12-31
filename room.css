@@ -298,6 +298,9 @@ canvas { image-rendering: pixelated; }
 .stay .slots .new { opacity: .8; white-space: nowrap; }
 .titling { display: flex; align-items: center; margin-top: 7px; padding: 3px 3px 3px 13px; border-radius: 12px; background: var(--tint); }
 .titling input { flex: 1; min-width: 0; padding: 5px 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 16px; } .titling input::placeholder { color: inherit; opacity: .45; font-size: 14px; }
+.about .titling { height: 31px; margin: -5px 0 -5px -10px; padding: 0 0 0 10px; background: var(--tint2); } .about .titling input { font-weight: 700; }
+.about .named { display: inline-flex; align-items: center; gap: 5px; margin: -5px 0; padding: 5px 4px 5px 0; }
+.named svg { width: 14px; height: 14px; opacity: .5; }
 .titling button { flex: none; padding: 6px 11px; font-weight: 700; color: var(--mark); } .titling .say2 { padding-left: 4px; font-weight: 500; color: inherit; opacity: .6; }
 .tones div { display: flex; gap: 5px; } .set .tones button { width: 25px; height: 25px; padding: 0; border-radius: 50%; background: radial-gradient(circle, #fff 4px, transparent 4.6px) no-repeat center / 0 0, var(--c); } .set .tones [aria-pressed="true"] { background-size: 100% 100%, auto; }
 .tray button.tune { text-align: left; }

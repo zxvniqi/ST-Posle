@@ -5,7 +5,7 @@
     "js": "index.js",
     "css": "style.css",
     "author": "zxvniqi",
-    "version": "0.8.8",
+    "version": "0.8.9",
     "homePage": "https://github.com/zxvniqi/ST-Posle",
     "auto_update": true,
     "minimum_client_version": "1.13.0"
