@@ -288,7 +288,7 @@ const ours = type => OURS.includes(type) || (type === 'quiet' && scripting());
 function openWindow(tab = 'dex') { bind(petHere(), bag()); show(tab); }
 function buildMenu() {
   const item = document.createElement('div'); item.id = 'waitingpet_menu'; item.className = 'list-group-item flex-container flexGap5 interactable'; item.tabIndex = 0; item.title = '도감, 가게, 옷장, 편지함, 설정';
-  item.innerHTML = '<div class="fa-solid fa-paw extensionsMenuExtensionButton"></div><span>펫</span>'; item.addEventListener('click', () => openWindow());
+  item.innerHTML = '<div class="fa-solid fa-paw extensionsMenuExtensionButton"></div><span>포슬</span>'; item.addEventListener('click', () => openWindow());
   document.getElementById('extensionsMenu')?.append(item);
 }
 /** 펫 창의 설정. 켜기와 답변 여는 방식 */
